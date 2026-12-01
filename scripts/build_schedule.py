@@ -6,28 +6,34 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
-# Имя файла, который вы загрузили в GitHub
-FILE_NAME = "scripts/2dec.txt.xls"
 DATE_KEY = "2026-12-02"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
 
+# Возможные пути, где может лежать файл
+POSSIBLE_PATHS = [
+    "2dec.txt.xls",
+    "scripts/2dec.txt.xls",
+    "public/2dec.txt.xls",
+    "2dec.txt",
+    "scripts/2dec.txt"
+]
+
 def download_file():
-    url = f"{BASE_RAW_URL}{FILE_NAME}"
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    print(f"Пытаемся скачать: {url}")
-    try:
-        r = requests.get(url, headers=headers, timeout=15)
-        if r.status_code == 200:
-            file_path = f"/tmp/{FILE_NAME}"
-            with open(file_path, 'wb') as f:
-                f.write(r.content)
-            print(f"Файл скачан, размер: {len(r.content)} байт")
-            return file_path
-        else:
-            print(f"Файл не найден (Статус: {r.status_code})")
-    except Exception as e:
-        print(f"Ошибка скачивания: {e}")
-    return None
+    for path in POSSIBLE_PATHS:
+        url = f"{BASE_RAW_URL}{path}"
+        print(f"Пытаемся скачать: {url}")
+        try:
+            r = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=10)
+            if r.status_code == 200:
+                file_path = "/tmp/schedule_file"
+                with open(file_path, 'wb') as f:
+                    f.write(r.content)
+                print(f"Файл найден по пути: {path}")
+                return file_path, path
+        except Exception:
+            continue
+    print("Файл не найден ни по одному пути.")
+    return None, None
 
 def parse_dataframe(df, date_key):
     try:
@@ -98,8 +104,7 @@ def parse_dataframe(df, date_key):
         return None
 
 def main():
-    print(f"--- Обработка {FILE_NAME} ---")
-    file_path = download_file()
+    file_path, found_path = download_file()
     
     if file_path:
         try:
@@ -110,7 +115,6 @@ def main():
             day_data = None
 
         if day_data and day_data['groups']:
-            # Читаем старый schedule.json, чтобы не потерять ноябрь
             old_data = {}
             if os.path.exists('schedule.json'):
                 try:
@@ -118,13 +122,9 @@ def main():
                         old_data = json.load(f)
                 except: pass
 
-            if 'days' not in old_data:
-                old_data['days'] = {}
-            
-            # Добавляем новый день
+            if 'days' not in old_data: old_data['days'] = {}
             old_data['days'][DATE_KEY] = day_data
             
-            # Обновляем список групп
             all_groups = set(old_data.get('groups', []))
             all_groups.update(day_data['groups'].keys())
             old_data['groups'] = sorted(list(all_groups))
@@ -134,7 +134,9 @@ def main():
                 json.dump(old_data, f, ensure_ascii=False, indent=2)
             print(f"Готово! Групп в файле: {len(old_data['groups'])}")
         else:
-            print("Не удалось распарсить данные.")
+            print("Не удалось распарсить данные из файла.")
+    else:
+        print("Файл не найден. Убедитесь, что он загружен в репозиторий.")
 
 if __name__ == "__main__":
     main()
