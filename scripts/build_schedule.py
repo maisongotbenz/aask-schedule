@@ -7,17 +7,14 @@ from datetime import datetime
 from io import BytesIO
 
 # Имя файла, который вы загрузили в GitHub
-# Если назвали иначе, поменяйте здесь
-FILE_NAME = "0112.xls"
-DATE_KEY = "2026-12-01"
-
-# Ссылка на ваш файл в GitHub (raw)
+FILE_NAME = "212.xls"
+DATE_KEY = "2026-12-02"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
 
 def download_file():
     url = f"{BASE_RAW_URL}{FILE_NAME}"
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    print(f"Пытаемся скачать из репозитория: {url}")
+    print(f"Пытаемся скачать: {url}")
     try:
         r = requests.get(url, headers=headers, timeout=15)
         if r.status_code == 200:
@@ -27,7 +24,7 @@ def download_file():
             print(f"Файл скачан, размер: {len(r.content)} байт")
             return file_path
         else:
-            print(f"Файл не найден на GitHub (Статус: {r.status_code})")
+            print(f"Файл не найден (Статус: {r.status_code})")
     except Exception as e:
         print(f"Ошибка скачивания: {e}")
     return None
@@ -41,8 +38,8 @@ def parse_dataframe(df, date_key):
                 title = row_str
                 break
         
-        week = int(re.search(r'(\d+)\s*неделя', title).group(1)) if re.search(r'(\d+)\s*неделя', title) else 1
-        weekday = "вторник"
+        week = int(re.search(r'(\d+)\s*неделя', title).group(1)) if re.search(r'(\d+)\s*неделя', title) else 2
+        weekday = "среда"
         for d in ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']:
             if d in title.lower(): weekday = d; break
         
@@ -101,22 +98,12 @@ def parse_dataframe(df, date_key):
         return None
 
 def main():
-    old_data = {}
-    if os.path.exists('schedule.json'):
-        try:
-            with open('schedule.json', 'r', encoding='utf-8') as f:
-                old_data = json.load(f)
-        except: pass
-
-    all_days = old_data.get('days', {}) 
-    all_groups = set(old_data.get('groups', []))
-    news = old_data.get('news', [])
-    
-    print(f"\n--- Обработка {FILE_NAME} ---")
+    print(f"--- Обработка {FILE_NAME} ---")
     file_path = download_file()
     
     if file_path:
         try:
+            # Читаем файл с правильной кодировкой
             df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
             day_data = parse_dataframe(df, DATE_KEY)
         except Exception as e:
@@ -124,25 +111,18 @@ def main():
             day_data = None
 
         if day_data and day_data['groups']:
-            all_days[DATE_KEY] = day_data
-            all_groups.update(day_data['groups'].keys())
-            print(f"  -> Успешно добавлен день {DATE_KEY} (групп: {len(day_data['groups'])})")
+            res = {
+                "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
+                "groups": sorted(list(day_data['groups'].keys())),
+                "days": {DATE_KEY: day_data},
+                "news": [{"date": datetime.now().strftime('%Y-%m-%d'), "text": "Расписание на 2 декабря загружено."}]
+            }
+            
+            with open('schedule.json', 'w', encoding='utf-8') as f:
+                json.dump(res, f, ensure_ascii=False, indent=2)
+            print(f"Готово! Групп: {len(day_data['groups'])}")
         else:
-            print(f"  -> Не удалось распарсить данные из {FILE_NAME}")
-    else:
-        print("Файл не найден в репозитории. Убедитесь, что он загружен.")
-        return
-
-    res = {
-        "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
-        "groups": sorted(list(all_groups)),
-        "days": all_days,
-        "news": news[:10]
-    }
-    
-    with open('schedule.json', 'w', encoding='utf-8') as f:
-        json.dump(res, f, ensure_ascii=False, indent=2)
-    print(f"Готово! Групп в файле: {len(all_groups)}")
+            print("Не удалось распарсить данные.")
 
 if __name__ == "__main__":
     main()
