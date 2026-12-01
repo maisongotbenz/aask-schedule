@@ -109,11 +109,10 @@ def main():
             day_data = None
 
         if day_data and day_data['groups']:
-            # ОЧИСТКА ОТ АБСОЛЮТНО ВСЕХ НЕВИДИМЫХ СИМВОЛОВ
+            # Очистка от спецсимволов
             def clean_text(text):
                 if not isinstance(text, str): return str(text)
-                # Оставляем только буквы, цифры, пробелы и базовые знаки
-                return re.sub(r'[^\w\s\.\,\-\№\#\(\)]', '', text).strip()
+                return re.sub(r'[\x00-\x1F\x7F-\x9F]', '', text).strip()
 
             for group_name, lessons in day_data['groups'].items():
                 for lesson in lessons:
@@ -128,8 +127,12 @@ def main():
                 "news": [{"date": datetime.now().strftime('%Y-%m-%d'), "text": "Расписание на 2 декабря загружено."}]
             }
             
-            with open('schedule.json', 'w', encoding='utf-8') as f:
+            # Сохраняем в JS-файл
+            with open('schedule.js', 'w', encoding='utf-8') as f:
+                f.write("window.SCHEDULE_DATA = ")
                 json.dump(res, f, ensure_ascii=False, indent=2)
+                f.write(";")
+                
             print(f"Готово! Групп: {len(day_data['groups'])}")
         else:
             print("Не удалось распарсить данные.")
