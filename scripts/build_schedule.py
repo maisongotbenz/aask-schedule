@@ -5,32 +5,65 @@ import requests
 import pandas as pd
 from datetime import datetime, timedelta
 from io import BytesIO
+from bs4 import BeautifulSoup
 
-# СПИСОК ФАЙЛОВ, КОТОРЫЕ ВЫ ЗАГРУЗИЛИ В РЕПОЗИТОРИЙ
-# ВАЖНО: Если файл называется иначе, поменяйте имя здесь.
-FILES_TO_PARSE = [
-    ("0212.xls", "2026-12-02"),
-    # ("0312.xls", "2026-12-03"),  <-- Раскомментируйте, если загрузите файл на 3 декабря
-]
+# Базовый URL страницы с расписанием
+CALENDAR_URL = "https://www.altask.ru/index.php/staff"
 
-BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
+def find_file_urls(target_date):
+    """Ищет ссылки на файлы расписания на странице календаря"""
+    # Формируем URL страницы с датой (как в логах, которые вы показывали ранее)
+    # Пример: https://www.altask.ru/index.php/staff/1564-12-11-2026?date=2026-11-12-00-00
+    # Но проще поискать по календарю. Сайт обычно имеет структуру ссылок.
+    
+    # Для простоты и надежности, мы будем использовать прямую ссылку на файл,
+    # которую нашли ранее в логах: /images/raspisanie/DO/DDMM.xls
+    # Но если она не работает, попробуем спарсить страницу.
+    
+    date_str = target_date.strftime("%d%m")
+    # Прямая ссылка (как в прошлых логах)
+    direct_url = f"https://www.altask.ru/images/raspisanie/DO/{date_str}.xls"
+    
+    # Проверяем, работает ли прямая ссылка
+    try:
+        r = requests.head(direct_url, timeout=5)
+        if r.status_code == 200:
+            return [direct_url]
+    except:
+        pass
+        
+    # Если прямая не работает, парсим страницу
+    print(f"Прямая ссылка не работает, ищем на странице...")
+    try:
+        # Получаем страницу с расписанием на нужную дату
+        # Формат URL может меняться, но попробуем найти ссылки по паттерну
+        # Обычно сайт имеет страницу типа /index.php/staff/...
+        # Мы можем просто поискать все ссылки .xls на главной странице расписания
+        
+        page_url = "https://www.altask.ru/index.php/staff"
+        r = requests.get(page_url, timeout=10)
+        soup = BeautifulSoup(r.text, 'html.parser')
+        
+        # Ищем ссылки, содержащие дату в формате DDMM
+        for a in soup.find_all('a', href=True):
+            href = a['href']
+            if date_str in href and href.endswith('.xls'):
+                if href.startswith('/'):
+                    return [f"https://www.altask.ru{href}"]
+                return [href]
+    except Exception as e:
+        print(f"Ошибка парсинга страницы: {e}")
+        
+    return []
 
-def download_file(filename):
-    url = f"{BASE_RAW_URL}{filename}"
+def download_file(url):
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    print(f"Пытаемся скачать из репозитория: {url}")
     try:
         r = requests.get(url, headers=headers, timeout=15)
         if r.status_code == 200:
-            file_path = f"/tmp/{filename}"
-            with open(file_path, 'wb') as f:
-                f.write(r.content)
-            print(f"Файл скачан, размер: {len(r.content)} байт")
-            return file_path
-        else:
-            print(f"Файл {filename} не найден на GitHub (Статус: {r.status_code})")
+            return BytesIO(r.content)
     except Exception as e:
-        print(f"Ошибка скачивания {filename}: {e}")
+        print(f"Ошибка скачивания {url}: {e}")
     return None
 
 def parse_dataframe(df, date_key):
@@ -116,32 +149,45 @@ def main():
     now = datetime.now()
     new_data_found = False
 
-    for filename, date_key in FILES_TO_PARSE:
-        print(f"\n--- Обработка {filename} для даты {date_key} ---")
-        file_path = download_file(filename)
+    # Пробуем скачать на 7 дней вперед
+    for i in range(7):
+        target = now + timedelta(days=i)
+        date_str = target.strftime("%d%m")
+        date_key = target.strftime("%Y-%m-%d")
         
-        if file_path:
-            try:
-                df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
-                day_data = parse_dataframe(df, date_key)
-            except Exception as e:
-                print(f"Не удалось прочитать Excel: {e}")
-                day_data = None
-
-            if day_data and day_data['groups']:
-                all_days[date_key] = day_data
-                all_groups.update(day_data['groups'].keys())
-                new_data_found = True
-                print(f"  -> Успешно добавлен день {date_key} (групп: {len(day_data['groups'])})")
-                
-                if date_key not in old_data.get('days', {}):
-                    date_obj = datetime.strptime(date_key, '%Y-%m-%d')
-                    news.insert(0, {
-                        "date": datetime.now().strftime('%Y-%m-%d'),
-                        "text": f"Появилось расписание на {date_obj.strftime('%d.%m')} ({day_data['weekday']})."
-                    })
-            else:
-                print(f"  -> Не удалось распарсить данные из {filename}")
+        print(f"\n--- Ищем расписание на {date_key} ---")
+        
+        # 1. Ищем ссылки
+        urls = find_file_urls(target)
+        if not urls:
+            print(f"  -> Ссылки на файлы для {date_key} не найдены.")
+            continue
+            
+        print(f"  -> Найдены файлы: {urls}")
+        
+        # 2. Скачиваем и парсим (берем первый файл, обычно это DO)
+        for url in urls:
+            file_data = download_file(url)
+            if file_data:
+                try:
+                    df = pd.read_excel(file_data, header=None)
+                    day_data = parse_dataframe(df, date_key)
+                    
+                    if day_data and day_data['groups']:
+                        all_days[date_key] = day_data
+                        all_groups.update(day_data['groups'].keys())
+                        new_data_found = True
+                        print(f"  -> Успешно добавлен день {date_key} (групп: {len(day_data['groups'])})")
+                        
+                        if date_key not in old_data.get('days', {}):
+                            date_obj = datetime.strptime(date_key, '%Y-%m-%d')
+                            news.insert(0, {
+                                "date": datetime.now().strftime('%Y-%m-%d'),
+                                "text": f"Появилось расписание на {date_obj.strftime('%d.%m')} ({day_data['weekday']})."
+                            })
+                        break # Если нашли и распарсили, переходим к следующему дню
+                except Exception as e:
+                    print(f"  -> Не удалось прочитать файл {url}: {e}")
 
     if not new_data_found:
         print("\n!!! Новых данных нет. Расписание не изменилось.")
