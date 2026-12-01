@@ -6,48 +6,31 @@ import pandas as pd
 from datetime import datetime, timedelta
 from io import BytesIO
 
-# Базовый URL для файлов
-BASE_URL = "https://www.altask.ru/images/raspisanie/DO/"
-
-# Заголовки, чтобы сайт думал, что мы обычный браузер
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-    'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
-    'Referer': 'https://www.altask.ru/',
-    'Connection': 'keep-alive'
-}
+# Используем прокси-сервис для обхода блокировки
+BASE_URL_TEMPLATE = "https://api.allorigins.win/raw?url=https://www.altask.ru/images/raspisanie/DO/{date}.xls"
 
 def download_file(date_str):
-    """Пытается скачать файл с сайта по дате (ДДММ)"""
-    url = f"{BASE_URL}{date_str}.xls"
-    print(f"Пытаемся скачать с сайта: {url}")
+    url = BASE_URL_TEMPLATE.format(date=date_str)
+    print(f"Пытаемся скачать через прокси: {url}")
     
     try:
-        session = requests.Session()
-        response = session.get(url, headers=HEADERS, timeout=15, stream=True)
-        
-        if response.status_code == 200:
-            file_data = BytesIO(response.content)
-            # Проверяем, что это действительно Excel (начинается с сигнатуры)
-            if file_data.read(2) == b'\xd0\xcf': # Сигнатура старых Excel
-                file_data.seek(0)
-                return file_data
-            elif file_data.read(4) == b'PK\x03\x04': # Сигнатура новых Excel (xlsx)
+        r = requests.get(url, timeout=20)
+        if r.status_code == 200:
+            file_data = BytesIO(r.content)
+            # Проверяем, что это Excel
+            header = file_data.read(2)
+            if header == b'\xd0\xcf' or header == b'PK':
                 file_data.seek(0)
                 return file_data
             else:
-                print(f"Файл за {date_str} скачан, но это не Excel (возможно, HTML).")
-                return None
+                print(f"Файл за {date_str} скачан, но это не Excel.")
         else:
-            print(f"Файл за {date_str} не найден (Статус: {response.status_code})")
+            print(f"Прокси не нашел файл {date_str} (Статус: {r.status_code})")
     except Exception as e:
         print(f"Ошибка при скачивании {date_str}: {e}")
-    
     return None
 
 def parse_excel(file_data, date_key):
-    """Парсит Excel и возвращает данные для одного дня"""
     try:
         df = pd.read_excel(file_data, header=None)
         
@@ -118,7 +101,6 @@ def parse_excel(file_data, date_key):
         return None
 
 def main():
-    # Загружаем текущий schedule.json, чтобы не потерять данные
     old_data = {}
     if os.path.exists('schedule.json'):
         try:
@@ -133,19 +115,13 @@ def main():
     now = datetime.now()
     new_data_found = False
 
-    # Пробуем скачать расписание на сегодня, завтра и послезавтра (3 дня)
+    # Пробуем на 3 дня: сегодня, завтра, послезавтра
     for i in range(3):
         target = now + timedelta(days=i)
         date_str = target.strftime("%d%m")
         date_key = target.strftime("%Y-%m-%d")
         
         print(f"\n--- Пробуем {date_str} ({date_key}) ---")
-        
-        # Если этот день уже есть и это не сегодня, пропускаем
-        if date_key in all_days and date_key != now.strftime("%Y-%m-%d"):
-            print(f"День {date_key} уже есть в файле. Пропускаем.")
-            continue
-
         file_data = download_file(date_str)
         
         if file_data:
@@ -156,7 +132,6 @@ def main():
                 new_data_found = True
                 print(f"  -> Успешно добавлен день {date_key} (групп: {len(day_data['groups'])})")
                 
-                # Добавляем новость
                 date_obj = datetime.strptime(date_key, '%Y-%m-%d')
                 news.insert(0, {
                     "date": datetime.now().strftime('%Y-%m-%d'),
@@ -172,7 +147,6 @@ def main():
     else:
         print(f"\nОбновляем schedule.json.")
 
-    # Ограничиваем новости до 10
     news = news[:10]
     
     res = {
