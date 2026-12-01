@@ -6,41 +6,32 @@ import pandas as pd
 from datetime import datetime, timedelta
 from io import BytesIO
 
-def download_and_parse(date_str):
-    url = f"https://www.altask.ru/images/raspisanie/DO/{date_str}.xls"
+# СПИСОК ФАЙЛОВ, КОТОРЫЕ ВЫ ЗАГРУЗИЛИ В РЕПОЗИТОРИЙ
+# ВАЖНО: Если файл называется иначе, поменяйте имя здесь.
+FILES_TO_PARSE = [
+    ("0212.xls", "2026-12-02"),
+    # ("0312.xls", "2026-12-03"),  <-- Раскомментируйте, если загрузите файл на 3 декабря
+]
+
+BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
+
+def download_file(filename):
+    url = f"{BASE_RAW_URL}{filename}"
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    
-    print(f"Пытаемся скачать: {url}")
+    print(f"Пытаемся скачать из репозитория: {url}")
     try:
         r = requests.get(url, headers=headers, timeout=15)
-        if r.status_code != 200:
-            print(f"Файл {date_str}.xls не найден (Статус: {r.status_code})")
-            return None
-        
-        print(f"Файл скачан, размер: {len(r.content)} байт")
-        
-        try:
-            df = pd.read_excel(BytesIO(r.content), header=None)
-            print("Excel успешно прочитан.")
-            return df
-        except Exception as e:
-            print(f"Не удалось прочитать как Excel: {e}")
-        
-        for enc in ['utf-8', 'cp1251', 'latin1', 'windows-1251']:
-            try:
-                html_content = r.content.decode(enc, errors='ignore')
-                dfs = pd.read_html(html_content, header=None)
-                if dfs:
-                    print(f"HTML успешно прочитан (кодировка {enc}).")
-                    return dfs[0]
-            except Exception:
-                continue
-                
-        print("Не удалось прочитать файл ни как Excel, ни как HTML.")
-        return None
+        if r.status_code == 200:
+            file_path = f"/tmp/{filename}"
+            with open(file_path, 'wb') as f:
+                f.write(r.content)
+            print(f"Файл скачан, размер: {len(r.content)} байт")
+            return file_path
+        else:
+            print(f"Файл {filename} не найден на GitHub (Статус: {r.status_code})")
     except Exception as e:
-        print(f"Ошибка при скачивании: {e}")
-        return None
+        print(f"Ошибка скачивания {filename}: {e}")
+    return None
 
 def parse_dataframe(df, date_key):
     try:
@@ -118,57 +109,39 @@ def main():
                 old_data = json.load(f)
         except: pass
 
-    old_days = old_data.get('days', {})
-    all_days = {}
-    all_groups = set()
+    all_days = old_data.get('days', {}) 
+    all_groups = set(old_data.get('groups', []))
     news = old_data.get('news', [])
     
     now = datetime.now()
-    # Начинаем за 5 дней до сегодня
-    start_date = now - timedelta(days=5)
     new_data_found = False
 
-    # Загружаем 5 прошлых дней + сегодня + 7 будущих = 13 дней
-    for i in range(13):
-        target = start_date + timedelta(days=i)
-        date_str = target.strftime("%d%m")
-        date_key = target.strftime("%Y-%m-%d")
+    for filename, date_key in FILES_TO_PARSE:
+        print(f"\n--- Обработка {filename} для даты {date_key} ---")
+        file_path = download_file(filename)
         
-        # Если этот день уже есть в старом файле и это не сегодня, пропускаем
-        if date_key in old_days and date_key != now.strftime("%Y-%m-%d"):
-            all_days[date_key] = old_days[date_key]
-            if 'groups' in old_days[date_key]:
-                all_groups.update(old_days[date_key]['groups'].keys())
-            continue
+        if file_path:
+            try:
+                df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
+                day_data = parse_dataframe(df, date_key)
+            except Exception as e:
+                print(f"Не удалось прочитать Excel: {e}")
+                day_data = None
 
-        print(f"\n--- Пробуем {date_str} ({date_key}) ---")
-        df = download_and_parse(date_str)
-        
-        if df is not None:
-            day_data = parse_dataframe(df, date_key)
             if day_data and day_data['groups']:
                 all_days[date_key] = day_data
                 all_groups.update(day_data['groups'].keys())
                 new_data_found = True
-                print(f"  -> Успешно добавлен/обновлен день {date_key} (групп: {len(day_data['groups'])})")
+                print(f"  -> Успешно добавлен день {date_key} (групп: {len(day_data['groups'])})")
                 
-                # Логика новостей
-                date_obj = datetime.strptime(date_key, '%Y-%m-%d')
-                date_str_ru = date_obj.strftime('%d.%m')
-                
-                if date_key not in old_days:
+                if date_key not in old_data.get('days', {}):
+                    date_obj = datetime.strptime(date_key, '%Y-%m-%d')
                     news.insert(0, {
                         "date": datetime.now().strftime('%Y-%m-%d'),
-                        "text": f"Появилось расписание на {date_str_ru} ({day_data['weekday']})."
+                        "text": f"Появилось расписание на {date_obj.strftime('%d.%m')} ({day_data['weekday']})."
                     })
-                else:
-                    old_day_str = json.dumps(old_days[date_key], sort_keys=True)
-                    new_day_str = json.dumps(day_data, sort_keys=True)
-                    if old_day_str != new_day_str:
-                        news.insert(0, {
-                            "date": datetime.now().strftime('%Y-%m-%d'),
-                            "text": f"Обновилось расписание на {date_str_ru} ({day_data['weekday']}). Проверьте замены!"
-                        })
+            else:
+                print(f"  -> Не удалось распарсить данные из {filename}")
 
     if not new_data_found:
         print("\n!!! Новых данных нет. Расписание не изменилось.")
