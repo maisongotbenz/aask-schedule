@@ -6,7 +6,6 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
-# Имя файла, который вы загрузили в GitHub
 FILE_NAME = "212.xls"
 DATE_KEY = "2026-12-02"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
@@ -103,7 +102,6 @@ def main():
     
     if file_path:
         try:
-            # Читаем файл с правильной кодировкой
             df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
             day_data = parse_dataframe(df, DATE_KEY)
         except Exception as e:
@@ -111,6 +109,19 @@ def main():
             day_data = None
 
         if day_data and day_data['groups']:
+            # ОЧИСТКА ОТ НЕВИДИМЫХ СИМВОЛОВ
+            def clean_text(text):
+                if not isinstance(text, str): return text
+                # Удаляем все управляющие символы, кроме обычных букв и цифр
+                return re.sub(r'[\x00-\x1F\x7F-\x9F]', '', text).strip()
+
+            for date_key, day in day_data.items():
+                for group_name, lessons in day['groups'].items():
+                    for lesson in lessons:
+                        lesson['s'] = clean_text(lesson['s'])
+                        lesson['t'] = clean_text(lesson['t'])
+                        lesson['r'] = clean_text(lesson['r'])
+
             res = {
                 "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
                 "groups": sorted(list(day_data['groups'].keys())),
