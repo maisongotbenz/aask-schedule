@@ -5,35 +5,56 @@ import requests
 import pandas as pd
 from datetime import datetime, timedelta
 from io import BytesIO
+from bs4 import BeautifulSoup
 
-# СПИСОК ФАЙЛОВ, КОТОРЫЕ ВЫ ЗАГРУЗИЛИ В РЕПОЗИТОРИЙ
-# Если вы загрузили файл на 2 декабря, он должен называться 0212.xls
-FILES_TO_PARSE = [
-    ("0212.xls", "2026-12-02"),
-    # ("0312.xls", "2026-12-03"),  <-- Раскомментируйте, если загрузите файл на 3 декабря
-]
+BASE_URL = "https://www.altask.ru"
 
-BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
-
-def download_file(filename):
-    url = f"{BASE_RAW_URL}{filename}"
+def get_excel_links():
+    """Парсит страницу расписания и возвращает список ссылок на xls-файлы"""
+    url = f"{BASE_URL}/index.php/staff"
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    print(f"Пытаемся скачать из репозитория: {url}")
+    
     try:
         r = requests.get(url, headers=headers, timeout=15)
-        if r.status_code == 200:
-            file_path = f"/tmp/{filename}"
-            with open(file_path, 'wb') as f:
-                f.write(r.content)
-            print(f"Файл скачан, размер: {len(r.content)} байт")
-            return file_path
-        else:
-            print(f"Файл {filename} не найден на GitHub (Статус: {r.status_code})")
+        soup = BeautifulSoup(r.text, 'html.parser')
+        
+        links = []
+        for a in soup.find_all('a', href=True):
+            href = a['href']
+            if '.xls' in href:
+                if href.startswith('/'):
+                    links.append(f"{BASE_URL}{href}")
+                elif href.startswith('http'):
+                    links.append(href)
+                else:
+                    links.append(f"{BASE_URL}/{href}")
+        return list(set(links)) # Убираем дубликаты
     except Exception as e:
-        print(f"Ошибка скачивания {filename}: {e}")
-    return None
+        print(f"Ошибка при парсинге страницы: {e}")
+        return []
 
-def parse_dataframe(df, date_key):
+def download_and_parse(url):
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+    try:
+        r = requests.get(url, headers=headers, timeout=15)
+        if r.status_code != 200:
+            print(f"Не удалось скачать {url} (Статус: {r.status_code})")
+            return None
+            
+        print(f"Скачан: {url} ({len(r.content)} байт)")
+        
+        # Пытаемся прочитать как Excel
+        try:
+            df = pd.read_excel(BytesIO(r.content), header=None)
+            return df
+        except Exception as e:
+            print(f"Не удалось прочитать как Excel: {e}")
+            return None
+    except Exception as e:
+        print(f"Ошибка скачивания {url}: {e}")
+        return None
+
+def parse_dataframe(df):
     try:
         title = ""
         for i in range(min(10, len(df))):
@@ -41,6 +62,10 @@ def parse_dataframe(df, date_key):
             if "неделя" in row_str.lower():
                 title = row_str
                 break
+        
+        # Определяем дату из заголовка (например, "Расписание на 12 ноября четверг")
+        # Это упрощенная логика, в реальности дата может быть в имени файла
+        # Но мы пока просто соберем данные, а дату подставим позже
         
         week = int(re.search(r'(\d+)\s*неделя', title).group(1)) if re.search(r'(\d+)\s*неделя', title) else 1
         weekday = "четверг"
@@ -102,66 +127,61 @@ def parse_dataframe(df, date_key):
         return None
 
 def main():
-    old_data = {}
-    if os.path.exists('schedule.json'):
-        try:
-            with open('schedule.json', 'r', encoding='utf-8') as f:
-                old_data = json.load(f)
-        except: pass
-
-    all_days = old_data.get('days', {}) 
-    all_groups = set(old_data.get('groups', []))
-    news = old_data.get('news', [])
+    print("Ищем файлы на сайте...")
+    links = get_excel_links()
     
-    now = datetime.now()
-    new_data_found = False
+    if not links:
+        print("Не найдено ни одной ссылки на Excel. Возможно, сайт блокирует запросы.")
+        return
 
-    for filename, date_key in FILES_TO_PARSE:
-        print(f"\n--- Обработка {filename} для даты {date_key} ---")
-        file_path = download_file(filename)
+    print(f"Найдено {len(links)} файлов.")
+    
+    all_days = {}
+    all_groups = set()
+    news = []
+
+    # Берем последние 5 файлов (самые свежие)
+    for link in links[-5:]:
+        print(f"\n--- Обрабатываем: {link} ---")
         
-        if file_path:
+        # Пытаемся вытащить дату из имени файла (например, 0212.xls -> 2026-12-02)
+        match = re.search(r'(\d{2})(\d{2})\.xls', link)
+        if match:
+            day, month = match.groups()
+            # Предполагаем 2026 год (или текущий)
+            year = datetime.now().year
             try:
-                df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
-                day_data = parse_dataframe(df, date_key)
-            except Exception as e:
-                print(f"Не удалось прочитать Excel: {e}")
-                day_data = None
-
+                date_key = f"{year}-{month}-{day}"
+            except:
+                date_key = datetime.now().strftime("%Y-%m-%d")
+        else:
+            date_key = datetime.now().strftime("%Y-%m-%d")
+            
+        df = download_and_parse(link)
+        if df is not None:
+            day_data = parse_dataframe(df)
             if day_data and day_data['groups']:
                 all_days[date_key] = day_data
                 all_groups.update(day_data['groups'].keys())
-                new_data_found = True
                 print(f"  -> Успешно добавлен день {date_key} (групп: {len(day_data['groups'])})")
-                
-                if date_key not in old_data.get('days', {}):
-                    date_obj = datetime.strptime(date_key, '%Y-%m-%d')
-                    news.insert(0, {
-                        "date": datetime.now().strftime('%Y-%m-%d'),
-                        "text": f"Появилось расписание на {date_obj.strftime('%d.%m')} ({day_data['weekday']})."
-                    })
-            else:
-                print(f"  -> Не удалось распарсить данные из {filename}")
 
-    if not new_data_found:
-        print("\n!!! Новых данных нет. Расписание не изменилось.")
-        if not news:
-            news.append({"date": datetime.now().strftime('%Y-%m-%d'), "text": "Добро пожаловать! Расписание загружено."})
-    else:
-        print(f"\nОбновляем schedule.json.")
+    if not all_days:
+        print("\n!!! Не удалось собрать данные. Проверьте лог.")
+        return
 
-    news = news[:10]
-    
+    # Добавляем новость
+    news.append({"date": datetime.now().strftime('%Y-%m-%d'), "text": "Расписание успешно обновлено с сайта колледжа."})
+
     res = {
         "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
         "groups": sorted(list(all_groups)),
         "days": all_days,
-        "news": news
+        "news": news[:10]
     }
     
     with open('schedule.json', 'w', encoding='utf-8') as f:
         json.dump(res, f, ensure_ascii=False, indent=2)
-    print(f"Готово! Записано: schedule.json (в корне)")
+    print(f"\nГотово! Сохранено дней: {len(all_days)}")
 
 if __name__ == "__main__":
     main()
