@@ -7,7 +7,7 @@ from datetime import datetime
 from io import BytesIO
 
 # Имя файла, который вы загрузили в GitHub
-FILE_NAME = "2dec.txt.xls"
+FILE_NAME = "scripts/2dec.txt.xls"
 DATE_KEY = "2026-12-02"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
 
