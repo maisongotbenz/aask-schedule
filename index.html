@@ -85,7 +85,7 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .progress-bar { width: 100%; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 10px; }
 .progress-fill { height: 100%; background: var(--green); border-radius: 6px; transition: width 0.5s; }
 
-/* Стили для звонков (ВОЗВРАЩЕНЫ) */
+/* Стили для звонков */
 .bell-card { display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: all 0.2s; }
 .bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); }
 .bell-num { font-size: 20px; font-weight: 800; width: 40px; text-align: center; color: var(--mark); }
@@ -93,7 +93,7 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .bell-duration { font-size: 13px; color: var(--mute); font-weight: 400; margin-top: 2px; }
 .bell-status { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--line); color: var(--mute); }
 
-/* Стили для Telegram (ВОЗВРАЩЕНЫ) */
+/* Стили для Telegram */
 .tg-card {
   display: flex; align-items: center; gap: 14px;
   padding: 16px; margin-bottom: 16px;
@@ -167,21 +167,22 @@ function toggleMark(dateKey, lessonNum, status) {
   const id = `${dateKey}_${lessonNum}_${group}`;
   
   if (att[id] === status) {
-    delete att[id]; // Если нажали повторно - снимаем отметку
+    delete att[id];
   } else {
     att[id] = status;
   }
   saveAttendance(att);
-  show(); // Перерисовываем страницу
+  show();
 }
 
 // --- ОСНОВНАЯ ЛОГИКА ---
 const app = document.getElementById('app');
-let data, group = null, mode = 'news', dates = [], idx = 0;
+// По умолчанию открываем 'day' (Сегодня)
+let data, group = null, mode = 'day', dates = [], idx = 0;
 
 function pickGroup(g) {
   group = g; localStorage.setItem('group', g);
-  mode = 'news';
+  mode = 'day'; // При выборе группы тоже открываем 'day'
   idx = dates.findIndex(k => k >= iso(new Date()));
   if (idx === -1) idx = dates.length - 1;
   show();
@@ -247,7 +248,6 @@ function showStats() {
 
   app.replaceChildren();
   
-  // Кнопка назад
   const backBtn = el('button', 'link', '← Назад к расписанию');
   backBtn.style.marginBottom = '16px';
   backBtn.onclick = () => { mode = 'day'; show(); };
@@ -315,7 +315,7 @@ function show() {
   app.appendChild(topBar);
 
   const tabs = el('div', 'tabs');
-  [['news', 'Новости'], ['day', 'Сегодня'], ['week', 'Неделя'], ['bells', 'Звонки'], ['stats', 'Статистика']].forEach(([m, t]) => {
+  [['day', 'Сегодня'], ['week', 'Неделя'], ['news', 'Новости'], ['bells', 'Звонки'], ['stats', 'Статистика']].forEach(([m, t]) => {
     const b = el('button', null, t); b.setAttribute('aria-selected', mode === m);
     b.onclick = () => { mode = m; show(); }; tabs.appendChild(b);
   });
