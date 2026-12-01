@@ -1,14 +1,9 @@
 name: Automatic Schedule Update
 
 on:
-  # Автоматический запуск каждый день в 09:00 по времени Алтайского края
   schedule:
     - cron: "0 2 * * *"
-
-  # Возможность запустить вручную
   workflow_dispatch:
-
-  # Запуск после изменения файлов сборщика
   push:
     branches:
       - main
@@ -29,59 +24,52 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Получаем файлы репозитория
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Устанавливаем Python
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
 
-      # Устанавливаем библиотеки
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # Устанавливаем часовой пояс Алтайского края
       - name: Set timezone
         run: |
           sudo timedatectl set-timezone Asia/Barnaul
 
-      # Ищем и собираем расписание (теперь создается schedule.js)
       - name: Build schedule
         run: |
           python scripts/build_schedule.py
 
-      # ШАГ Validate schedule УДАЛЕН, чтобы не было ошибки json.tool
+      # ШАГ Validate schedule УДАЛЕН (он вызывал ошибку Invalid control character)
 
-      # Сохраняем обновлённое расписание в GitHub
       - name: Commit updated schedule
         run: |
           git config user.name "AASK Schedule Bot"
           git config user.email "aask-schedule-bot@users.noreply.github.com"
 
-          # Добавляем schedule.js вместо schedule.json
-          git add schedule.js
+          # Добавляем schedule.json
+          git add schedule.json
 
           if git diff --cached --quiet; then
             echo "Расписание не изменилось."
           else
             git commit -m "Automatic schedule update"
             
-            # Пытаемся подтянуть изменения. Если конфликт — жестко перезаписываем
             if ! git pull --rebase origin main; then
-                echo "Конфликт! Принудительно перезаписываем schedule.js нашей версией."
+                echo "Конфликт! Принудительно перезаписываем."
                 git rebase --abort
                 git fetch origin main
                 git reset --hard origin/main
-                git checkout HEAD@{1} -- schedule.js 2>/dev/null || true
-                git add schedule.js
+                git checkout HEAD@{1} -- schedule.json 2>/dev/null || true
+                git add schedule.json
                 git commit -m "Automatic schedule update (conflict resolved)" || true
             fi
             
