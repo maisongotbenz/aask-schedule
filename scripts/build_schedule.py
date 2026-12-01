@@ -1,138 +1,461 @@
+
 import os
 import json
 import re
 import requests
 import pandas as pd
+
 from datetime import datetime
 from io import BytesIO
 
-# Имя файла в репозитории
+
+# ==============================
+# НАСТРОЙКИ
+# ==============================
+
 FILE_NAME = "212.xls"
 DATE_KEY = "2026-12-02"
-BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
 
-def download_file():
-    url = f"{BASE_RAW_URL}{FILE_NAME}"
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    print(f"Пытаемся скачать: {url}")
-    try:
-        r = requests.get(url, headers=headers, timeout=15)
-        if r.status_code == 200:
-            file_path = f"/tmp/{FILE_NAME}"
-            with open(file_path, 'wb') as f:
-                f.write(r.content)
-            print(f"Файл скачан, размер: {len(r.content)} байт")
-            return file_path
-        else:
-            print(f"Файл не найден (Статус: {r.status_code})")
-    except Exception as e:
-        print(f"Ошибка скачивания: {e}")
-    return None
+BASE_RAW_URL = (
+    "https://raw.githubusercontent.com/"
+    "maisongotbenz/aask-schedule/main/"
+)
 
-def parse_dataframe(df, date_key):
-    try:
-        title = ""
-        for i in range(min(10, len(df))):
-            row_str = " ".join([str(x) for x in df.iloc[i].values if not pd.isna(x)])
-            if "неделя" in row_str.lower():
-                title = row_str
-                break
-        
-        week = int(re.search(r'(\d+)\s*неделя', title).group(1)) if re.search(r'(\d+)\s*неделя', title) else 2
-        weekday = "среда"
-        for d in ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']:
-            if d in title.lower(): weekday = d; break
-        
-        groups = {}
-        block_starts = [r for r in range(len(df)) if str(df.iloc[r, 0]).strip() == "№ пары"]
-        
-        for i, start in enumerate(block_starts):
-            end = block_starts[i+1] if i+1 < len(block_starts) else len(df)
-            
-            cols = []
-            for c in range(1, len(df.columns)):
-                val = df.iloc[start, c]
-                if not pd.isna(val):
-                    gname = str(val).strip()
-                    if gname and gname != "nan":
-                        cols.append((c, gname))
-            
-            r = start + 1
-            while r < end - 1:
-                num_str = str(df.iloc[r, 0]).strip()
-                if num_str.isdigit() and 1 <= int(num_str) <= 7:
-                    num = int(num_str)
-                    for c, gname in cols:
-                        subj = str(df.iloc[r, c]).strip() if not pd.isna(df.iloc[r, c]) else ""
-                        t_info = str(df.iloc[r+1, c]).strip() if not pd.isna(df.iloc[r+1, c]) else ""
-                        
-                        subj = " ".join(subj.split())
-                        t_info = " ".join(t_info.split())
+OUTPUT_FILE = "schedule.json"
 
-                        if subj or t_info:
-                            t = t_info
-                            rm = ""
-                            p = None
-                            if "(п/п)" in t or "подгруппа" in t.lower(): p = 1
-                            
-                            room_match = re.search(r'(\d+[а-яА-Я]?)\s*(?:\(|$)', t)
-                            if room_match:
-                                rm = room_match.group(1)
-                                t = t.replace(room_match.group(0), '').strip()
-                            
-                            t = t.replace('(п/п)', '').replace('(подгруппа)', '').strip()
-                            
-                            item = {"n": num, "s": subj, "t": t, "r": rm}
-                            if p: item["p"] = p
-                            
-                            if gname not in groups: groups[gname] = []
-                            if not any(x["n"] == num and x["s"] == subj for x in groups[gname]):
-                                groups[gname].append(item)
-                    r += 2
-                else: 
-                    r += 1
-                    
-        return {"weekday": weekday, "week": week, "groups": groups}
-    except Exception as e:
-        print(f"Ошибка парсинга: {e}")
+
+# ==============================
+# ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+# ==============================
+
+def cell_text(value):
+    """Безопасно преобразует ячейку Excel в текст."""
+    if pd.isna(value):
+        return ""
+
+    text = str(value)
+    text = re.sub(r"[\x00-\x1F\x7F-\x9F]", "", text)
+
+    return " ".join(text.split()).strip()
+
+
+def get_pair_number(value):
+    """Распознаёт номера пар: 1, 1.0, '1' и '1.0'."""
+    number = pd.to_numeric(value, errors="coerce")
+
+    if pd.isna(number):
         return None
 
-def main():
-    print(f"--- Обработка {FILE_NAME} ---")
-    file_path = download_file()
-    
-    if file_path:
+    number = float(number)
+
+    if not number.is_integer():
+        return None
+
+    number = int(number)
+
+    if 1 <= number <= 7:
+        return number
+
+    return None
+
+
+def get_week_and_weekday(df):
+    """Получает номер недели и день недели из заголовка таблицы."""
+
+    title = ""
+
+    for i in range(min(15, len(df))):
+        row = " ".join(
+            cell_text(x) for x in df.iloc[i].values
+            if cell_text(x)
+        )
+
+        if "недел" in row.lower():
+            title = row
+            break
+
+    week_match = re.search(
+        r"(\d+)\s*недел",
+        title.lower()
+    )
+
+    week = int(week_match.group(1)) if week_match else 2
+
+    weekdays = [
+        "понедельник",
+        "вторник",
+        "среда",
+        "четверг",
+        "пятница",
+        "суббота",
+        "воскресенье"
+    ]
+
+    weekday = None
+
+    for day in weekdays:
+        if day in title.lower():
+            weekday = day
+            break
+
+    # Если день не найден в заголовке, определяем его по дате.
+    if not weekday:
+        date = datetime.strptime(DATE_KEY, "%Y-%m-%d")
+        weekday = weekdays[date.weekday()]
+
+    return week, weekday
+
+
+# ==============================
+# СКАЧИВАНИЕ EXCEL
+# ==============================
+
+def download_file():
+
+    url = f"{BASE_RAW_URL}{FILE_NAME}"
+
+    headers = {
+        "User-Agent": "Mozilla/5.0"
+    }
+
+    print(f"Скачивание файла: {url}")
+
+    try:
+        response = requests.get(
+            url,
+            headers=headers,
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        if not response.content:
+            raise ValueError("Скачанный файл пустой")
+
+        print(
+            f"Файл скачан успешно. "
+            f"Размер: {len(response.content)} байт"
+        )
+
+        return BytesIO(response.content)
+
+    except Exception as error:
+        print(f"ОШИБКА СКАЧИВАНИЯ: {error}")
+        return None
+
+
+# ==============================
+# ПАРСИНГ EXCEL
+# ==============================
+
+def parse_dataframe(df):
+
+    try:
+
+        week, weekday = get_week_and_weekday(df)
+
+        groups = {}
+
+        # Находим начало каждого блока с группами.
+        block_starts = []
+
+        for row_index in range(len(df)):
+
+            first_cell = cell_text(df.iloc[row_index, 0])
+
+            if first_cell.lower().replace(" ", "") in (
+                "№пары",
+                "номерпары"
+            ):
+                block_starts.append(row_index)
+
+        if not block_starts:
+            raise ValueError(
+                "Не найдены заголовки '№ пары'. "
+                "Проверь структуру Excel."
+            )
+
+        print(f"Найдено блоков с группами: {len(block_starts)}")
+
+        # Обрабатываем каждый блок отдельно.
+        for block_index, start in enumerate(block_starts):
+
+            if block_index + 1 < len(block_starts):
+                end = block_starts[block_index + 1]
+            else:
+                end = len(df)
+
+            # Получаем названия групп и номера колонок.
+            columns = []
+
+            for col_index in range(1, len(df.columns)):
+
+                group_name = cell_text(df.iloc[start, col_index])
+
+                if group_name:
+                    columns.append(
+                        (col_index, group_name)
+                    )
+
+                    if group_name not in groups:
+                        groups[group_name] = []
+
+            # Обрабатываем пары.
+            row_index = start + 1
+
+            while row_index < end:
+
+                pair_number = get_pair_number(
+                    df.iloc[row_index, 0]
+                )
+
+                if pair_number is None:
+                    row_index += 1
+                    continue
+
+                # Следующая строка содержит преподавателя и кабинет.
+                teacher_row = row_index + 1
+
+                if teacher_row >= end:
+                    break
+
+                for col_index, group_name in columns:
+
+                    subject = cell_text(
+                        df.iloc[row_index, col_index]
+                    )
+
+                    teacher_info = cell_text(
+                        df.iloc[teacher_row, col_index]
+                    )
+
+                    if not subject and not teacher_info:
+                        continue
+
+                    teacher = teacher_info
+                    room = ""
+                    subgroup = None
+
+                    # Подгруппа.
+                    if (
+                        "(п/п)" in teacher.lower()
+                        or "подгруппа" in teacher.lower()
+                    ):
+                        subgroup = 1
+
+                    # Извлекаем номер кабинета в конце строки.
+                    room_match = re.search(
+                        r"(\d{1,3}[а-яА-Я]?)\s*(?:\([^)]*\))?$",
+                        teacher
+                    )
+
+                    if room_match:
+                        room = room_match.group(1)
+
+                        teacher = (
+                            teacher[:room_match.start()]
+                            .strip()
+                        )
+
+                    teacher = teacher.replace(
+                        "(п/п)", ""
+                    ).replace(
+                        "(подгруппа)", ""
+                    ).strip()
+
+                    lesson = {
+                        "n": pair_number,
+                        "s": subject,
+                        "t": teacher,
+                        "r": room
+                    }
+
+                    if subgroup:
+                        lesson["p"] = subgroup
+
+                    # Не добавляем одинаковые пары повторно.
+                    duplicate = any(
+                        item["n"] == lesson["n"]
+                        and item["s"] == lesson["s"]
+                        and item["t"] == lesson["t"]
+                        for item in groups[group_name]
+                    )
+
+                    if not duplicate:
+                        groups[group_name].append(lesson)
+
+                # Переходим к следующей паре.
+                row_index += 2
+
+        # Сортируем пары по номеру.
+        for group_name in groups:
+            groups[group_name].sort(
+                key=lambda item: item["n"]
+            )
+
+        return {
+            "weekday": weekday,
+            "week": week,
+            "groups": groups
+        }
+
+    except Exception as error:
+        print(f"ОШИБКА ПАРСИНГА: {error}")
+        return None
+
+
+# ==============================
+# СОХРАНЕНИЕ SCHEDULE.JSON
+# ==============================
+
+def save_schedule(day_data):
+
+    # Загружаем существующий schedule.json.
+    if os.path.exists(OUTPUT_FILE):
+
         try:
-            df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
-            day_data = parse_dataframe(df, DATE_KEY)
-        except Exception as e:
-            print(f"Не удалось прочитать Excel: {e}")
-            day_data = None
+            with open(
+                OUTPUT_FILE,
+                "r",
+                encoding="utf-8"
+            ) as file:
+                result = json.load(file)
 
-        if day_data and day_data['groups']:
-            # Очистка от невидимых символов
-            def clean_text(text):
-                if not isinstance(text, str): return str(text)
-                return re.sub(r'[\x00-\x1F\x7F-\x9F]', '', text).strip()
+        except Exception as error:
+            print(
+                f"Не удалось прочитать старый schedule.json: {error}"
+            )
+            result = {}
 
-            for group_name, lessons in day_data['groups'].items():
-                for lesson in lessons:
-                    lesson['s'] = clean_text(lesson.get('s', ''))
-                    lesson['t'] = clean_text(lesson.get('t', ''))
-                    lesson['r'] = clean_text(lesson.get('r', ''))
+    else:
+        result = {}
 
-            res = {
-                "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
-                "groups": sorted(list(day_data['groups'].keys())),
-                "days": {DATE_KEY: day_data},
-                "news": [{"date": datetime.now().strftime('%Y-%m-%d'), "text": "Расписание на 2 декабря загружено."}]
-            }
-            
-            with open('schedule.json', 'w', encoding='utf-8') as f:
-                json.dump(res, f, ensure_ascii=False, indent=2)
-            print(f"Готово! Групп: {len(day_data['groups'])}")
-        else:
-            print("Не удалось распарсить данные.")
+    # Сохраняем старые даты и добавляем новую.
+    if not isinstance(result.get("days"), dict):
+        result["days"] = {}
+
+    result["days"][DATE_KEY] = day_data
+
+    # Объединяем список групп.
+    all_groups = set(result.get("groups", []))
+
+    all_groups.update(day_data["groups"].keys())
+
+    result["groups"] = sorted(all_groups)
+
+    # Обновляем дату изменения.
+    result["updated"] = datetime.now().astimezone().isoformat(
+        timespec="minutes"
+    )
+
+    # Сохраняем новости.
+    if not isinstance(result.get("news"), list):
+        result["news"] = []
+
+    news_item = {
+        "date": datetime.now().strftime("%Y-%m-%d"),
+        "text": "Расписание на 2 декабря загружено."
+    }
+
+    if news_item not in result["news"]:
+        result["news"].insert(0, news_item)
+
+    # Записываем JSON.
+    with open(
+        OUTPUT_FILE,
+        "w",
+        encoding="utf-8"
+    ) as file:
+
+        json.dump(
+            result,
+            file,
+            ensure_ascii=False,
+            indent=2
+        )
+
+    print("schedule.json успешно обновлён!")
+
+    print(
+        f"Доступные даты: {', '.join(result['days'].keys())}"
+    )
+
+    print(
+        f"Всего групп: {len(result['groups'])}"
+    )
+
+
+# ==============================
+# ОСНОВНАЯ ФУНКЦИЯ
+# ==============================
+
+def main():
+
+    print("=" * 45)
+    print("ОБНОВЛЕНИЕ РАСПИСАНИЯ")
+    print(f"Дата: {DATE_KEY}")
+    print(f"Файл: {FILE_NAME}")
+    print("=" * 45)
+
+    excel_file = download_file()
+
+    if excel_file is None:
+        raise RuntimeError(
+            "Не удалось скачать Excel-файл"
+        )
+
+    try:
+        df = pd.read_excel(
+            excel_file,
+            header=None,
+            engine="xlrd"
+        )
+
+        print(
+            f"Excel прочитан: "
+            f"{len(df)} строк, {len(df.columns)} колонок"
+        )
+
+    except Exception as error:
+        raise RuntimeError(
+            f"Не удалось прочитать Excel: {error}"
+        )
+
+    day_data = parse_dataframe(df)
+
+    if not day_data:
+        raise RuntimeError(
+            "Не удалось обработать расписание"
+        )
+
+    if not day_data["groups"]:
+        raise RuntimeError(
+            "Не найдено ни одной группы"
+        )
+
+    # Проверяем конкретно ЗУ-31.
+    zu31 = day_data["groups"].get("ЗУ-31")
+
+    if zu31 is not None:
+        print("\nРасписание ЗУ-31:")
+
+        for lesson in zu31:
+            print(
+                f"Пара {lesson['n']}: "
+                f"{lesson['s']} | "
+                f"{lesson['t']} | "
+                f"{lesson['r']}"
+            )
+    else:
+        print(
+            "\nВНИМАНИЕ: группа ЗУ-31 "
+            "не найдена в Excel!"
+        )
+
+    save_schedule(day_data)
+
+    print("\nОБНОВЛЕНИЕ ЗАВЕРШЕНО УСПЕШНО")
+
 
 if __name__ == "__main__":
     main()
