@@ -109,18 +109,17 @@ def main():
             day_data = None
 
         if day_data and day_data['groups']:
-            # ОЧИСТКА ОТ НЕВИДИМЫХ СИМВОЛОВ
+            # ОЧИСТКА ОТ АБСОЛЮТНО ВСЕХ НЕВИДИМЫХ СИМВОЛОВ
             def clean_text(text):
-                if not isinstance(text, str): return text
-                # Удаляем все управляющие символы, кроме обычных букв и цифр
-                return re.sub(r'[\x00-\x1F\x7F-\x9F]', '', text).strip()
+                if not isinstance(text, str): return str(text)
+                # Оставляем только буквы, цифры, пробелы и базовые знаки
+                return re.sub(r'[^\w\s\.\,\-\№\#\(\)]', '', text).strip()
 
-            for date_key, day in day_data.items():
-                for group_name, lessons in day['groups'].items():
-                    for lesson in lessons:
-                        lesson['s'] = clean_text(lesson['s'])
-                        lesson['t'] = clean_text(lesson['t'])
-                        lesson['r'] = clean_text(lesson['r'])
+            for group_name, lessons in day_data['groups'].items():
+                for lesson in lessons:
+                    lesson['s'] = clean_text(lesson.get('s', ''))
+                    lesson['t'] = clean_text(lesson.get('t', ''))
+                    lesson['r'] = clean_text(lesson.get('r', ''))
 
             res = {
                 "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
