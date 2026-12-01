@@ -6,6 +6,7 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
+# Имя файла в репозитории
 FILE_NAME = "212.xls"
 DATE_KEY = "2026-12-02"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
@@ -109,7 +110,7 @@ def main():
             day_data = None
 
         if day_data and day_data['groups']:
-            # Очистка от спецсимволов
+            # Очистка от невидимых символов
             def clean_text(text):
                 if not isinstance(text, str): return str(text)
                 return re.sub(r'[\x00-\x1F\x7F-\x9F]', '', text).strip()
@@ -127,12 +128,8 @@ def main():
                 "news": [{"date": datetime.now().strftime('%Y-%m-%d'), "text": "Расписание на 2 декабря загружено."}]
             }
             
-            # Сохраняем в JS-файл
-            with open('schedule.js', 'w', encoding='utf-8') as f:
-                f.write("window.SCHEDULE_DATA = ")
+            with open('schedule.json', 'w', encoding='utf-8') as f:
                 json.dump(res, f, ensure_ascii=False, indent=2)
-                f.write(";")
-                
             print(f"Готово! Групп: {len(day_data['groups'])}")
         else:
             print("Не удалось распарсить данные.")
