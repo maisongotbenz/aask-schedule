@@ -177,12 +177,11 @@ function toggleMark(dateKey, lessonNum, status) {
 
 // --- ОСНОВНАЯ ЛОГИКА ---
 const app = document.getElementById('app');
-// По умолчанию открываем 'day' (Сегодня)
 let data, group = null, mode = 'day', dates = [], idx = 0;
 
 function pickGroup(g) {
   group = g; localStorage.setItem('group', g);
-  mode = 'day'; // При выборе группы тоже открываем 'day'
+  mode = 'day';
   idx = dates.findIndex(k => k >= iso(new Date()));
   if (idx === -1) idx = dates.length - 1;
   show();
@@ -449,7 +448,7 @@ function show() {
   }
 }
 
-// Безопасная загрузка
+// Безопасная загрузка из JSON
 fetch('schedule.json?v=' + new Date().getTime())
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(j => {
