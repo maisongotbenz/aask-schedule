@@ -6,6 +6,7 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
+# Список файлов, которые нужно добавить
 FILES_TO_ADD = [
     {"file": "2dec.txt.xls", "date": "2026-12-02"},
     {"file": "3dec.xls", "date": "2026-12-03"},
@@ -101,7 +102,7 @@ def parse_dataframe(df, date_key):
         return None
 
 def main():
-    # Читаем текущий schedule.json
+    # Читаем текущий schedule.json (если он есть)
     old_data = {}
     if os.path.exists('schedule.json'):
         try:
