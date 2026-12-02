@@ -451,8 +451,8 @@ function show() {
   }
 }
 
-// Безопасная загрузка
-fetch('schedule.json?v=' + new Date().getTime())
+// Безопасная загрузка (v=3 - чтобы обойти кеш Cloudflare)
+fetch('schedule.json?v=3')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(j => {
     data = j;
