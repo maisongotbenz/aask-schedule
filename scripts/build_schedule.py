@@ -1,40 +1,143 @@
 import os
 import json
+import re
+import requests
+import pandas as pd
 from datetime import datetime
+from io import BytesIO
+
+# Имя файла в репозитории
+FILE_NAME = "3dec.xls"
+DATE_KEY = "2026-12-03"
+BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
+
+def download_file():
+    url = f"{BASE_RAW_URL}{FILE_NAME}"
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+    print(f"Пытаемся скачать: {url}")
+    try:
+        r = requests.get(url, headers=headers, timeout=15)
+        if r.status_code == 200:
+            file_path = f"/tmp/{FILE_NAME}"
+            with open(file_path, 'wb') as f:
+                f.write(r.content)
+            print(f"Файл скачан, размер: {len(r.content)} байт")
+            return file_path
+        else:
+            print(f"Файл не найден (Статус: {r.status_code})")
+    except Exception as e:
+        print(f"Ошибка скачивания: {e}")
+    return None
+
+def parse_dataframe(df, date_key):
+    try:
+        title = ""
+        for i in range(min(10, len(df))):
+            row_str = " ".join([str(x) for x in df.iloc[i].values if not pd.isna(x)])
+            if "неделя" in row_str.lower():
+                title = row_str
+                break
+        
+        week = int(re.search(r'(\d+)\s*неделя', title).group(1)) if re.search(r'(\d+)\s*неделя', title) else 1
+        weekday = "четверг"
+        for d in ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']:
+            if d in title.lower(): weekday = d; break
+        
+        groups = {}
+        block_starts = [r for r in range(len(df)) if str(df.iloc[r, 0]).strip() == "№ пары"]
+        
+        for i, start in enumerate(block_starts):
+            end = block_starts[i+1] if i+1 < len(block_starts) else len(df)
+            
+            cols = []
+            for c in range(1, len(df.columns)):
+                val = df.iloc[start, c]
+                if not pd.isna(val):
+                    gname = str(val).strip()
+                    if gname and gname != "nan":
+                        cols.append((c, gname))
+            
+            r = start + 1
+            while r < end - 1:
+                num_str = str(df.iloc[r, 0]).strip()
+                if num_str.isdigit() and 1 <= int(num_str) <= 7:
+                    num = int(num_str)
+                    for c, gname in cols:
+                        subj = str(df.iloc[r, c]).strip() if not pd.isna(df.iloc[r, c]) else ""
+                        t_info = str(df.iloc[r+1, c]).strip() if not pd.isna(df.iloc[r+1, c]) else ""
+                        
+                        subj = " ".join(subj.split())
+                        t_info = " ".join(t_info.split())
+
+                        if subj or t_info:
+                            t = t_info
+                            rm = ""
+                            p = None
+                            if "(п/п)" in t or "подгруппа" in t.lower(): p = 1
+                            
+                            room_match = re.search(r'(\d+[а-яА-Я]?)\s*(?:\(|$)', t)
+                            if room_match:
+                                rm = room_match.group(1)
+                                t = t.replace(room_match.group(0), '').strip()
+                            
+                            t = t.replace('(п/п)', '').replace('(подгруппа)', '').strip()
+                            
+                            item = {"n": num, "s": subj, "t": t, "r": rm}
+                            if p: item["p"] = p
+                            
+                            if gname not in groups: groups[gname] = []
+                            if not any(x["n"] == num and x["s"] == subj for x in groups[gname]):
+                                groups[gname].append(item)
+                    r += 2
+                else: 
+                    r += 1
+                    
+        return {"weekday": weekday, "week": week, "groups": groups}
+    except Exception as e:
+        print(f"Ошибка парсинга: {e}")
+        return None
 
 def main():
-    # Читаем текущий schedule.json
-    if not os.path.exists('schedule.json'):
-        print("Файл schedule.json не найден.")
+    print(f"--- Создание нового schedule.json ---")
+    file_path = download_file()
+    
+    if not file_path:
+        print("Файл не найден. Не могу создать расписание.")
         return
 
     try:
-        with open('schedule.json', 'r', encoding='utf-8') as f:
-            data = json.load(f)
+        df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
+        day_data = parse_dataframe(df, DATE_KEY)
     except Exception as e:
-        print(f"Ошибка чтения JSON: {e}")
+        print(f"Не удалось прочитать Excel: {e}")
         return
 
-    # Очищаем старые новости и добавляем новые
-    data['news'] = [
-        {
-            "date": datetime.now().strftime('%Y-%m-%d'),
-            "text": "Появилось расписание на декабрь! Проверьте свои группы."
+    if not day_data or not day_data['groups']:
+        print("Не удалось распарсить данные.")
+        return
+
+    # Создаем НОВЫЙ файл с нуля
+    new_data = {
+        "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
+        "groups": sorted(list(day_data['groups'].keys())),
+        "days": {
+            DATE_KEY: day_data
         },
-        {
-            "date": datetime.now().strftime('%Y-%m-%d'),
-            "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
-        }
-    ]
+        "news": [
+            {
+                "date": datetime.now().strftime('%Y-%m-%d'),
+                "text": "Появилось расписание на декабрь! Проверьте свои группы."
+            },
+            {
+                "date": datetime.now().strftime('%Y-%m-%d'),
+                "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
+            }
+        ]
+    }
 
-    # Обновляем дату
-    data['updated'] = datetime.now().astimezone().isoformat(timespec='minutes')
-
-    # Сохраняем обратно
     with open('schedule.json', 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    
-    print("Новости обновлены: старые удалены, добавлены новые.")
+        json.dump(new_data, f, ensure_ascii=False, indent=2)
+    print(f"Готово! Создан новый schedule.json с декабрем и новостями.")
 
 if __name__ == "__main__":
     main()
