@@ -6,24 +6,26 @@ import pandas as pd
 from datetime import datetime, timedelta
 from io import BytesIO
 
-# Используем прокси-сервис для обхода блокировки
-BASE_URL_TEMPLATE = "https://api.allorigins.win/raw?url=https://www.altask.ru/images/raspisanie/DO/{date}.xls"
+# ВАШ ПРОКСИ (без слэша на конце)
+PROXY_URL = "https://aask-proxy.aask-schedule-api.workers.dev"
+# Базовый URL для формирования запроса
+BASE_URL = f"{PROXY_URL}?url=https://www.altask.ru/images/raspisanie/DO/"
 
 def download_file(date_str):
-    url = BASE_URL_TEMPLATE.format(date=date_str)
+    url = f"{BASE_URL}{date_str}.xls"
     print(f"Пытаемся скачать через прокси: {url}")
     
     try:
-        r = requests.get(url, timeout=20)
+        r = requests.get(url, timeout=30)
         if r.status_code == 200:
             file_data = BytesIO(r.content)
-            # Проверяем, что это Excel
-            header = file_data.read(2)
-            if header == b'\xd0\xcf' or header == b'PK':
+            # Проверяем сигнатуру Excel
+            header = file_data.read(4)
+            if header.startswith(b'\xd0\xcf') or header.startswith(b'PK'):
                 file_data.seek(0)
                 return file_data
             else:
-                print(f"Файл за {date_str} скачан, но это не Excel.")
+                print(f"Файл {date_str} скачан, но это не Excel (возможно, HTML).")
         else:
             print(f"Прокси не нашел файл {date_str} (Статус: {r.status_code})")
     except Exception as e:
@@ -115,7 +117,7 @@ def main():
     now = datetime.now()
     new_data_found = False
 
-    # Пробуем на 3 дня: сегодня, завтра, послезавтра
+    # Пробуем сегодня, завтра и послезавтра
     for i in range(3):
         target = now + timedelta(days=i)
         date_str = target.strftime("%d%m")
