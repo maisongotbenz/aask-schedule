@@ -6,7 +6,6 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
-# Имя файла в репозитории
 FILE_NAME = "3dec.xls"
 DATE_KEY = "2026-12-03"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
@@ -98,46 +97,55 @@ def parse_dataframe(df, date_key):
         return None
 
 def main():
-    print(f"--- Создание нового schedule.json ---")
+    print(f"--- Обработка {FILE_NAME} ---")
     file_path = download_file()
     
-    if not file_path:
-        print("Файл не найден. Не могу создать расписание.")
-        return
+    if file_path:
+        try:
+            df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
+            day_data = parse_dataframe(df, DATE_KEY)
+        except Exception as e:
+            print(f"Не удалось прочитать Excel: {e}")
+            day_data = None
 
-    try:
-        df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
-        day_data = parse_dataframe(df, DATE_KEY)
-    except Exception as e:
-        print(f"Не удалось прочитать Excel: {e}")
-        return
+        if day_data and day_data['groups']:
+            # Читаем ТЕКУЩИЙ schedule.json (где есть только 3 декабря)
+            old_data = {}
+            if os.path.exists('schedule.json'):
+                try:
+                    with open('schedule.json', 'r', encoding='utf-8') as f:
+                        old_data = json.load(f)
+                except: pass
 
-    if not day_data or not day_data['groups']:
-        print("Не удалось распарсить данные.")
-        return
+            # Если в старом файле были дни - сохраняем их, добавляем новый
+            if 'days' not in old_data:
+                old_data['days'] = {}
+            
+            old_data['days'][DATE_KEY] = day_data
+            
+            # Обновляем список групп
+            all_groups = set(old_data.get('groups', []))
+            all_groups.update(day_data['groups'].keys())
+            old_data['groups'] = sorted(list(all_groups))
+            old_data['updated'] = datetime.now().astimezone().isoformat(timespec='minutes')
 
-    # Создаем НОВЫЙ файл с нуля
-    new_data = {
-        "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
-        "groups": sorted(list(day_data['groups'].keys())),
-        "days": {
-            DATE_KEY: day_data
-        },
-        "news": [
-            {
-                "date": datetime.now().strftime('%Y-%m-%d'),
-                "text": "Появилось расписание на декабрь! Проверьте свои группы."
-            },
-            {
-                "date": datetime.now().strftime('%Y-%m-%d'),
-                "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
-            }
-        ]
-    }
+            # --- НОВОСТИ ---
+            old_data['news'] = [
+                {
+                    "date": datetime.now().strftime('%Y-%m-%d'),
+                    "text": "Появилось расписание на декабрь! Проверьте свои группы."
+                },
+                {
+                    "date": datetime.now().strftime('%Y-%m-%d'),
+                    "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
+                }
+            ]
 
-    with open('schedule.json', 'w', encoding='utf-8') as f:
-        json.dump(new_data, f, ensure_ascii=False, indent=2)
-    print(f"Готово! Создан новый schedule.json с декабрем и новостями.")
+            with open('schedule.json', 'w', encoding='utf-8') as f:
+                json.dump(old_data, f, ensure_ascii=False, indent=2)
+            print(f"Готово! Добавлено в файл. Всего дней: {len(old_data['days'])}")
+        else:
+            print("Не удалось распарсить данные.")
 
 if __name__ == "__main__":
     main()
