@@ -7,7 +7,7 @@ from datetime import datetime
 from io import BytesIO
 
 # Имя файла в репозитории
-FILE_NAME = "3dec.xls"
+FILE_NAME = "3dec.xls.xls""
 DATE_KEY = "2026-12-03"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
 
