@@ -6,27 +6,32 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
-# Имя файла в репозитории
-FILE_NAME = "3dec.xls.xls"
-DATE_KEY = "2026-12-03"
+# Список файлов и их дат
+FILES_TO_ADD = [
+    {"file": "4dec.xls", "date": "2026-12-04"},
+    {"file": "7dec.xls", "date": "2026-12-07"},
+    {"file": "8dec.xls", "date": "2026-12-08"},
+    {"file": "9dec.xls", "date": "2026-12-09"}
+]
+
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
 
-def download_file():
-    url = f"{BASE_RAW_URL}{FILE_NAME}"
+def download_file(filename):
+    url = f"{BASE_RAW_URL}{filename}"
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     print(f"Пытаемся скачать: {url}")
     try:
         r = requests.get(url, headers=headers, timeout=15)
         if r.status_code == 200:
-            file_path = f"/tmp/{FILE_NAME}"
+            file_path = f"/tmp/{filename}"
             with open(file_path, 'wb') as f:
                 f.write(r.content)
-            print(f"Файл скачан, размер: {len(r.content)} байт")
+            print(f"Файл {filename} скачан, размер: {len(r.content)} байт")
             return file_path
         else:
-            print(f"Файл не найден (Статус: {r.status_code})")
+            print(f"Файл {filename} не найден (Статус: {r.status_code})")
     except Exception as e:
-        print(f"Ошибка скачивания: {e}")
+        print(f"Ошибка скачивания {filename}: {e}")
     return None
 
 def parse_dataframe(df, date_key):
@@ -94,50 +99,65 @@ def parse_dataframe(df, date_key):
                     
         return {"weekday": weekday, "week": week, "groups": groups}
     except Exception as e:
-        print(f"Ошибка парсинга: {e}")
+        print(f"Ошибка парсинга {date_key}: {e}")
         return None
 
 def main():
-    print(f"--- Создание нового schedule.json ---")
-    file_path = download_file()
-    
-    if not file_path:
-        print("Файл не найден. Не могу создать расписание.")
-        return
+    # Читаем текущий schedule.json (где уже есть 3 декабря)
+    old_data = {}
+    if os.path.exists('schedule.json'):
+        try:
+            with open('schedule.json', 'r', encoding='utf-8') as f:
+                old_data = json.load(f)
+        except: pass
 
-    try:
-        df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
-        day_data = parse_dataframe(df, DATE_KEY)
-    except Exception as e:
-        print(f"Не удалось прочитать Excel: {e}")
-        return
+    if 'days' not in old_data:
+        old_data['days'] = {}
+    if 'groups' not in old_data:
+        old_data['groups'] = []
 
-    if not day_data or not day_data['groups']:
-        print("Не удалось распарсить данные.")
-        return
+    all_groups = set(old_data['groups'])
 
-    # Создаем НОВЫЙ файл с нуля (только 3 декабря)
-    new_data = {
-        "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
-        "groups": sorted(list(day_data['groups'].keys())),
-        "days": {
-            DATE_KEY: day_data
+    for item in FILES_TO_ADD:
+        filename = item['file']
+        date_key = item['date']
+        
+        print(f"\n--- Обработка {filename} для {date_key} ---")
+        file_path = download_file(filename)
+        
+        if file_path:
+            try:
+                df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
+                day_data = parse_dataframe(df, date_key)
+            except Exception as e:
+                print(f"Не удалось прочитать {filename}: {e}")
+                day_data = None
+
+            if day_data and day_data['groups']:
+                old_data['days'][date_key] = day_data
+                all_groups.update(day_data['groups'].keys())
+                print(f"  -> Успешно добавлен день {date_key}")
+            else:
+                print(f"  -> Не удалось распарсить {filename}")
+
+    old_data['groups'] = sorted(list(all_groups))
+    old_data['updated'] = datetime.now().astimezone().isoformat(timespec='minutes')
+
+    # Новости
+    old_data['news'] = [
+        {
+            "date": datetime.now().strftime('%Y-%m-%d'),
+            "text": "Появилось расписание на декабрь! Проверьте свои группы."
         },
-        "news": [
-            {
-                "date": datetime.now().strftime('%Y-%m-%d'),
-                "text": "Появилось расписание на декабрь! Проверьте свои группы."
-            },
-            {
-                "date": datetime.now().strftime('%Y-%m-%d'),
-                "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
-            }
-        ]
-    }
+        {
+            "date": datetime.now().strftime('%Y-%m-%d'),
+            "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
+        }
+    ]
 
     with open('schedule.json', 'w', encoding='utf-8') as f:
-        json.dump(new_data, f, ensure_ascii=False, indent=2)
-    print(f"Готово! Создан новый schedule.json (только 3 декабря)")
+        json.dump(old_data, f, ensure_ascii=False, indent=2)
+    print(f"\nГотово! В файле дней: {len(old_data['days'])}")
 
 if __name__ == "__main__":
     main()
