@@ -6,6 +6,7 @@ import pandas as pd
 from datetime import datetime
 from io import BytesIO
 
+# Имя файла в репозитории
 FILE_NAME = "3dec.xls"
 DATE_KEY = "2026-12-03"
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
@@ -101,7 +102,7 @@ def main():
     file_path = download_file()
     
     if not file_path:
-        print("Файл не найден.")
+        print("Файл не найден. Не могу создать расписание.")
         return
 
     try:
@@ -115,7 +116,7 @@ def main():
         print("Не удалось распарсить данные.")
         return
 
-    # Создаем НОВЫЙ файл с нуля
+    # Создаем НОВЫЙ файл с нуля (только 3 декабря)
     new_data = {
         "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
         "groups": sorted(list(day_data['groups'].keys())),
