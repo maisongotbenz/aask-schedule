@@ -40,10 +40,25 @@ jobs:
         run: |
           git config user.name "AASK Schedule Bot"
           git config user.email "aask-schedule-bot@users.noreply.github.com"
+          
           git add schedule.json
+          
           if git diff --cached --quiet; then
             echo "Расписание не изменилось."
           else
             git commit -m "Automatic schedule update"
+            
+            # Пытаемся подтянуть изменения. Если конфликт — жестко перезаписываем
+            if ! git pull --rebase origin main; then
+                echo "Конфликт! Принудительно перезаписываем."
+                git rebase --abort
+                git fetch origin main
+                git reset --hard origin/main
+                git checkout HEAD@{1} -- schedule.json 2>/dev/null || true
+                git add schedule.json
+                git commit -m "Automatic schedule update (conflict resolved)" || true
+            fi
+            
             git push
+            echo "Новое расписание опубликовано в GitHub."
           fi
