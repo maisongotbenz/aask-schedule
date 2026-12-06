@@ -3,35 +3,32 @@ import json
 import re
 import requests
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 
-# Список файлов и их дат
-FILES_TO_ADD = [
-    {"file": "4dec.xls", "date": "2026-12-04"},
-    {"file": "7dec.xls", "date": "2026-12-07"},
-    {"file": "8dec.xls", "date": "2026-12-08"},
-    {"file": "9dec.xls", "date": "2026-12-09"}
-]
+# Ваш прокси (без слэша на конце)
+PROXY_URL = "https://aask-proxy.aask-schedule-api.workers.dev"
+BASE_URL_TEMPLATE = f"{PROXY_URL}?url=https://www.altask.ru/images/raspisanie/DO/{{date}}.xls"
 
-BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
-
-def download_file(filename):
-    url = f"{BASE_RAW_URL}{filename}"
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    print(f"Пытаемся скачать: {url}")
+def download_file(date_str):
+    url = BASE_URL_TEMPLATE.format(date=date_str)
+    print(f"Пытаемся скачать через прокси: {url}")
+    
     try:
-        r = requests.get(url, headers=headers, timeout=15)
+        r = requests.get(url, timeout=30)
         if r.status_code == 200:
-            file_path = f"/tmp/{filename}"
-            with open(file_path, 'wb') as f:
-                f.write(r.content)
-            print(f"Файл {filename} скачан, размер: {len(r.content)} байт")
-            return file_path
+            file_data = BytesIO(r.content)
+            header = file_data.read(4)
+            if header.startswith(b'\xd0\xcf') or header.startswith(b'PK'):
+                file_data.seek(0)
+                print(f"Файл {date_str} успешно скачан.")
+                return file_data
+            else:
+                print(f"Файл {date_str} скачан, но это не Excel.")
         else:
-            print(f"Файл {filename} не найден (Статус: {r.status_code})")
+            print(f"Прокси не нашел файл {date_str} (Статус: {r.status_code})")
     except Exception as e:
-        print(f"Ошибка скачивания {filename}: {e}")
+        print(f"Ошибка при скачивании {date_str}: {e}")
     return None
 
 def parse_dataframe(df, date_key):
@@ -103,7 +100,7 @@ def parse_dataframe(df, date_key):
         return None
 
 def main():
-    # Читаем текущий schedule.json (где уже есть 3 декабря)
+    # Читаем текущий schedule.json
     old_data = {}
     if os.path.exists('schedule.json'):
         try:
@@ -111,26 +108,26 @@ def main():
                 old_data = json.load(f)
         except: pass
 
-    if 'days' not in old_data:
-        old_data['days'] = {}
-    if 'groups' not in old_data:
-        old_data['groups'] = []
-
+    if 'days' not in old_data: old_data['days'] = {}
+    if 'groups' not in old_data: old_data['groups'] = []
     all_groups = set(old_data['groups'])
 
-    for item in FILES_TO_ADD:
-        filename = item['file']
-        date_key = item['date']
+    now = datetime.now()
+    # Пробуем скачать на сегодня, завтра и послезавтра
+    for i in range(3):
+        target = now + timedelta(days=i)
+        date_str = target.strftime("%d%m")
+        date_key = target.strftime("%Y-%m-%d")
         
-        print(f"\n--- Обработка {filename} для {date_key} ---")
-        file_path = download_file(filename)
+        print(f"\n--- Пробуем {date_str} ({date_key}) ---")
+        file_data = download_file(date_str)
         
-        if file_path:
+        if file_data:
             try:
-                df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
+                df = pd.read_excel(file_data, header=None)
                 day_data = parse_dataframe(df, date_key)
             except Exception as e:
-                print(f"Не удалось прочитать {filename}: {e}")
+                print(f"Не удалось прочитать {date_str}: {e}")
                 day_data = None
 
             if day_data and day_data['groups']:
@@ -138,22 +135,17 @@ def main():
                 all_groups.update(day_data['groups'].keys())
                 print(f"  -> Успешно добавлен день {date_key}")
             else:
-                print(f"  -> Не удалось распарсить {filename}")
+                print(f"  -> Не удалось распарсить {date_str}")
 
     old_data['groups'] = sorted(list(all_groups))
     old_data['updated'] = datetime.now().astimezone().isoformat(timespec='minutes')
 
-    # Новости
-    old_data['news'] = [
-        {
-            "date": datetime.now().strftime('%Y-%m-%d'),
-            "text": "Появилось расписание на декабрь! Проверьте свои группы."
-        },
-        {
-            "date": datetime.now().strftime('%Y-%m-%d'),
-            "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
-        }
-    ]
+    # Обновляем новости (только если появились новые дни)
+    if len(old_data['days']) > 0:
+        old_data['news'] = [
+            {"date": datetime.now().strftime('%Y-%m-%d'), "text": "Появилось расписание на декабрь! Проверьте свои группы."},
+            {"date": datetime.now().strftime('%Y-%m-%d'), "text": "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."}
+        ]
 
     with open('schedule.json', 'w', encoding='utf-8') as f:
         json.dump(old_data, f, ensure_ascii=False, indent=2)
