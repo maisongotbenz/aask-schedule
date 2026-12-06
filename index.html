@@ -11,151 +11,61 @@
 <meta name="apple-mobile-web-app-title" content="AASK SCHEDULE">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* --- БАЗОВЫЕ ПЕРЕМЕННЫЕ (СВЕТЛАЯ ТЕМА) --- */
 :root {
-  --bg: #f5f5f7;
-  --card: #ffffff;
-  --ink: #1d1d1f;
-  --mute: #86868b;
-  --line: #e5e5ea;
-  --mark: #f2b705;
-  --markink: #1d1d1f;
-  --steel: #0071e3;
-  --shadow: 0 4px 24px rgba(0,0,0,0.06);
-  --radius: 16px;
-  --green: #34c759;
-  --red: #ff3b30;
+  --bg: #f5f5f7; --card: #ffffff; --ink: #1d1d1f; --mute: #86868b;
+  --line: #e5e5ea; --mark: #f2b705; --markink: #1d1d1f; --steel: #0071e3;
+  --shadow: 0 4px 24px rgba(0,0,0,0.06); --radius: 16px;
+  --green: #34c759; --red: #ff3b30;
 }
-
-/* --- ТЕМНАЯ ТЕМА --- */
 [data-theme="dark"] {
-  --bg: #000000;
-  --card: #1c1c1e;
-  --ink: #f5f5f7;
-  --mute: #86868b;
-  --line: #38383a;
-  --mark: #f2b705;
-  --markink: #000000;
-  --steel: #2997ff;
+  --bg: #000000; --card: #1c1c1e; --ink: #f5f5f7; --mute: #86868b;
+  --line: #38383a; --mark: #f2b705; --markink: #000000; --steel: #2997ff;
   --shadow: 0 4px 24px rgba(0,0,0,0.5);
 }
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
 body {
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--bg); color: var(--ink);
   font: 16px/1.5 Onest, system-ui, -apple-system, sans-serif;
-  min-height: 100vh;
-  transition: background 0.3s, color 0.3s;
-  -webkit-font-smoothing: antialiased;
+  min-height: 100vh; transition: background 0.3s, color 0.3s;
 }
-
 main { max-width: 600px; margin: 0 auto; padding: 20px 16px 60px; }
 
-/* --- ТИПОГРАФИКА --- */
-h1 { font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.5px; }
+h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
 .sub { margin-top: 6px; color: var(--mute); font-size: 15px; font-weight: 500; }
 
-/* --- КНОПКИ И ИНТЕРФЕЙС --- */
 button { font: inherit; cursor: pointer; color: inherit; border: none; background: none; transition: all 0.2s; }
-button:active { transform: scale(0.97); }
-
 .link { color: var(--steel); font-weight: 600; padding: 8px 0; display: inline-block; }
-.link:hover { opacity: 0.8; }
 
-.tabs {
-  display: flex; gap: 4px; margin: 20px 0; padding: 4px;
-  background: var(--line); border-radius: 12px; overflow-x: auto;
-}
-.tabs button {
-  flex: 1; padding: 10px; border-radius: 10px;
-  color: var(--mute); font-weight: 600; font-size: 14px; white-space: nowrap;
-}
-.tabs button[aria-selected="true"] {
-  background: var(--card); color: var(--ink);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
+.tabs { display: flex; gap: 4px; margin: 20px 0; padding: 4px; background: var(--line); border-radius: 12px; overflow-x: auto; }
+.tabs button { flex: 1; padding: 10px; border-radius: 10px; color: var(--mute); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
 
-.search {
-  width: 100%; margin: 16px 0 12px; padding: 14px 16px;
-  border: 1px solid var(--line); border-radius: 12px;
-  background: var(--card); color: var(--ink); font: inherit;
-  box-shadow: var(--shadow); transition: border 0.2s;
-}
-.search:focus { outline: none; border-color: var(--steel); }
-
+.search { width: 100%; margin: 16px 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
 .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
-.chips button {
-  padding: 14px 8px; border: 1px solid var(--line);
-  border-radius: 12px; background: var(--card);
-  font-weight: 600; box-shadow: var(--shadow);
-}
-.chips button:hover { border-color: var(--steel); }
+.chips button { padding: 14px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 600; }
 
-/* --- ШАПКА ДНЯ --- */
-.dayhead {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 0; margin-bottom: 12px;
-}
-.dayhead h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
-.dayhead small { display: block; color: var(--mute); font-weight: 500; font-size: 14px; margin-top: 2px; }
+.dayhead { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; margin-bottom: 12px; }
+.dayhead h2 { font-size: 22px; font-weight: 700; }
+.dayhead small { display: block; color: var(--mute); font-size: 14px; margin-top: 2px; }
 
 .nav { display: flex; gap: 8px; }
-.nav button {
-  width: 44px; height: 44px; border: 1px solid var(--line);
-  border-radius: 12px; background: var(--card);
-  display: grid; place-items: center; font-size: 20px;
-  box-shadow: var(--shadow);
-}
-.nav button:disabled { opacity: 0.3; cursor: default; box-shadow: none; }
+.nav button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); display: grid; place-items: center; font-size: 20px; }
+.nav button:disabled { opacity: 0.3; cursor: default; }
 
-/* --- КАРТОЧКА ПАРЫ (С анимацией) --- */
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.lesson {
-  display: grid; grid-template-columns: 56px 1fr auto; gap: 16px;
-  padding: 16px; margin-bottom: 10px;
-  background: var(--card); border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  animation: slideUp 0.3s ease-out forwards;
-  border: 1px solid var(--line);
-  transition: border-color 0.2s;
-}
-.lesson:hover { border-color: var(--mute); }
+.lesson { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: border-color 0.2s; }
 .lesson.attended { border-color: var(--green); background: rgba(52, 199, 89, 0.05); }
 .lesson.missed { border-color: var(--red); background: rgba(255, 59, 48, 0.05); }
 
-.num {
-  display: grid; place-items: center; height: 56px;
-  border-radius: 12px; background: var(--mark); color: var(--markink);
-  font-size: 24px; font-weight: 800;
-}
+.num { display: grid; place-items: center; height: 56px; border-radius: 12px; background: var(--mark); color: var(--markink); font-size: 24px; font-weight: 800; }
+.subject { font-weight: 600; font-size: 17px; margin-bottom: 6px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--mute); font-size: 14px; }
+.time { font-size: 13px; color: var(--steel); font-weight: 700; margin-bottom: 4px; }
+.room { padding: 4px 10px; border-radius: 8px; background: var(--line); font-weight: 600; font-size: 13px; }
+.tag { padding: 4px 10px; border-radius: 8px; background: rgba(0, 113, 227, 0.1); color: var(--steel); font-weight: 600; font-size: 13px; }
 
-.subject { font-weight: 600; font-size: 17px; line-height: 1.3; margin-bottom: 6px; }
-.meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--mute); font-size: 14px; align-items: center; }
-
-/* Иконки и плашки */
-.icon { width: 16px; height: 16px; fill: currentColor; opacity: 0.7; margin-right: 4px; vertical-align: text-bottom; }
-.room {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 4px 10px; border-radius: 8px;
-  background: var(--line); color: var(--ink); font-weight: 600; font-size: 13px;
-}
-.tag {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 4px 10px; border-radius: 8px;
-  background: rgba(0, 113, 227, 0.1); color: var(--steel);
-  font-weight: 600; font-size: 13px;
-}
-
-/* Кнопки отметок */
 .mark-buttons { display: flex; flex-direction: column; gap: 4px; justify-content: center; }
 .mark-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; font-size: 16px; opacity: 0.6; }
 .mark-btn:hover { opacity: 1; transform: scale(1.05); }
@@ -163,34 +73,47 @@ button:active { transform: scale(0.97); }
 .mark-btn.attended-btn.active { background: var(--green); color: #fff; }
 .mark-btn.missed-btn.active { background: var(--red); color: #fff; }
 
-/* --- ПУСТЫЕ СОСТОЯНИЯ --- */
-.note, .empty {
-  padding: 20px; border-radius: var(--radius);
-  background: var(--card); color: var(--mute);
-  text-align: center; font-weight: 500;
-  box-shadow: var(--shadow); margin-bottom: 16px;
-}
+.note, .empty { padding: 20px; border-radius: var(--radius); background: var(--card); color: var(--mute); text-align: center; font-weight: 500; margin-bottom: 16px; }
 
-/* --- ПЕРЕКЛЮЧАТЕЛЬ ТЕМ --- */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.stat-card { padding: 16px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); text-align: center; }
+.stat-value { font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+.stat-label { font-size: 13px; color: var(--mute); }
+.progress-bar { width: 100%; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 10px; }
+.progress-fill { height: 100%; background: var(--green); border-radius: 6px; transition: width 0.5s; }
+
+.bell-card { display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: all 0.2s; }
+.bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); }
+.bell-num { font-size: 20px; font-weight: 800; width: 40px; text-align: center; color: var(--mark); }
+.bell-times { display: flex; flex-direction: column; font-weight: 600; font-size: 15px; }
+.bell-duration { font-size: 13px; color: var(--mute); font-weight: 400; margin-top: 2px; }
+.bell-status { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--line); color: var(--mute); }
+
+.tg-card {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px; margin-bottom: 16px;
+  background: #2AABEE; color: #ffffff;
+  border-radius: var(--radius); text-decoration: none;
+  box-shadow: 0 4px 16px rgba(42, 171, 238, 0.3);
+  transition: transform 0.2s;
+}
+.tg-card:hover { transform: translateY(-2px); }
+.tg-icon { width: 32px; height: 32px; fill: #fff; }
+.tg-text { display: flex; flex-direction: column; line-height: 1.3; }
+.tg-title { font-weight: 700; font-size: 16px; }
+.tg-desc { font-size: 13px; opacity: 0.9; }
+
 .top-controls { position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 20; }
 .icon-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 20px; border: 1px solid var(--line); }
 
-/* --- ПОДВАЛ --- */
-footer { margin-top: 40px; font-size: 13px; color: var(--mute); text-align: center; line-height: 1.6; }
+footer { margin-top: 40px; font-size: 13px; color: var(--mute); text-align: center; }
 footer a { color: var(--steel); text-decoration: none; }
-footer a:hover { text-decoration: underline; }
-
-/* Адаптив */
-@media (max-width: 400px) {
-  h1 { font-size: 26px; }
-  .lesson { grid-template-columns: 48px 1fr auto; padding: 12px; }
-  .num { height: 48px; font-size: 20px; }
-}
 </style>
 </head>
 <body>
 
 <div class="top-controls">
+  <button class="icon-btn" id="notifyToggle" style="display: none;" title="Включить напоминания">🔔</button>
   <button class="icon-btn" id="themeToggle">🌙</button>
 </div>
 
@@ -219,7 +142,28 @@ themeToggle.addEventListener('click', () => {
   themeToggle.textContent = isDark ? '🌙' : '☀️';
 });
 
-// --- ЗВОНКИ ---
+// --- УВЕДОМЛЕНИЯ ---
+const notifyToggle = document.getElementById('notifyToggle');
+if ("Notification" in window) {
+  notifyToggle.style.display = 'grid';
+  if (Notification.permission === 'granted') notifyToggle.textContent = '🔔';
+  else if (Notification.permission === 'denied') { notifyToggle.textContent = '🔕'; notifyToggle.style.opacity = '0.5'; }
+}
+notifyToggle.addEventListener('click', () => {
+  if (Notification.permission !== 'granted') {
+    Notification.requestPermission().then(permission => {
+      if (permission === 'granted') {
+        notifyToggle.textContent = '🔔';
+        notifyToggle.style.opacity = '1';
+        new Notification("Уведомления включены!", { body: "Мы предупредим вас о начале пары." });
+      } else {
+        notifyToggle.textContent = '🔕';
+        notifyToggle.style.opacity = '0.5';
+      }
+    });
+  }
+});
+
 const BELLS = {
   mon: {1:['8:45','10:15'],2:['10:25','12:05'],3:['12:50','14:20'],4:['14:40','16:10'],5:['16:15','17:45']},
   std: {1:['8:00','9:30'],2:['9:35','11:15'],3:['11:35','13:15'],4:['13:35','15:05'],5:['15:25','16:55'],6:['17:00','18:30']}
@@ -229,33 +173,19 @@ const norm = s => s.toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 const fmt = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}); };
-const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.innerHTML = x; return e; };
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 
-// --- ИКОНКИ ---
-const ICONS = {
-  room: '<svg class="icon" viewBox="0 0 24 24"><path d="M19 19V4a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v15H3v2h18v-2h-2zm-7-9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg>',
-  teacher: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>',
-  subgroup: '<svg class="icon" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>'
-};
-
-// --- ХРАНИЛИЩЕ ОТМЕТОК ---
 const getAttendance = () => JSON.parse(localStorage.getItem('attendance') || '{}');
 const saveAttendance = (data) => localStorage.setItem('attendance', JSON.stringify(data));
 
 function toggleMark(dateKey, lessonNum, status) {
   const att = getAttendance();
   const id = `${dateKey}_${lessonNum}_${group}`;
-  
-  if (att[id] === status) {
-    delete att[id];
-  } else {
-    att[id] = status;
-  }
+  if (att[id] === status) { delete att[id]; } else { att[id] = status; }
   saveAttendance(att);
   show();
 }
 
-// --- ОСНОВНАЯ ЛОГИКА ---
 const app = document.getElementById('app');
 let data, group = null, mode = 'news', dates = [], idx = 0;
 
@@ -269,46 +199,33 @@ function pickGroup(g) {
 
 function createLessonCard(lesson, weekday, dateKey) {
   const c = el('div', 'lesson');
-  
   const att = getAttendance();
   const id = `${dateKey}_${lesson.n}_${group}`;
   const status = att[id];
-
   if (status === 'attended') c.classList.add('attended');
   if (status === 'missed') c.classList.add('missed');
-
   c.appendChild(el('div', 'num', lesson.n));
-  
   const b = el('div');
   const bl = bellsFor(weekday)[lesson.n];
-  if (bl) {
-    b.appendChild(el('div', 'time', bl[0] + '–' + bl[1]));
-  }
+  if (bl) b.appendChild(el('div', 'time', bl[0] + '–' + bl[1]));
   b.appendChild(el('div', 'subject', lesson.s));
   const m = el('div', 'meta');
-  if (lesson.r) m.appendChild(el('span', 'room', ICONS.room + ' ауд. ' + lesson.r));
-  if (lesson.t) m.appendChild(el('span', null, ICONS.teacher + ' ' + lesson.t));
+  if (lesson.r) m.appendChild(el('span', 'room', 'ауд. ' + lesson.r));
+  if (lesson.t) m.appendChild(el('span', null, lesson.t));
   b.appendChild(m);
-
-  // Кнопки отметок
   const btns = el('div', 'mark-buttons');
-  
   const btnAttended = el('button', 'mark-btn attended-btn' + (status === 'attended' ? ' active' : ''), '✅');
   btnAttended.onclick = (e) => { e.stopPropagation(); toggleMark(dateKey, lesson.n, 'attended'); };
-  
   const btnMissed = el('button', 'mark-btn missed-btn' + (status === 'missed' ? ' active' : ''), '❌');
   btnMissed.onclick = (e) => { e.stopPropagation(); toggleMark(dateKey, lesson.n, 'missed'); };
-
   btns.append(btnAttended, btnMissed);
   c.append(b, btns);
-  
   return c;
 }
 
 function showStats() {
   const att = getAttendance();
   let total = 0, attended = 0, missed = 0;
-
   if (data && data.days) {
     Object.keys(data.days).forEach(dateKey => {
       const day = data.days[dateKey];
@@ -322,27 +239,19 @@ function showStats() {
       }
     });
   }
-
   const percent = total > 0 ? Math.round((attended / (attended + missed || 1)) * 100) : 0;
-
   app.replaceChildren();
-  
   const backBtn = el('button', 'link', '← Назад к расписанию');
   backBtn.style.marginBottom = '16px';
   backBtn.onclick = () => { mode = 'day'; show(); };
   app.appendChild(backBtn);
-
   const grid = el('div', 'stats-grid');
-  
   const c1 = el('div', 'stat-card');
   c1.innerHTML = `<div class="stat-value">${attended}</div><div class="stat-label">Посещено</div>`;
-  
   const c2 = el('div', 'stat-card');
   c2.innerHTML = `<div class="stat-value" style="color: var(--red)">${missed}</div><div class="stat-label">Пропущено</div>`;
-  
   grid.append(c1, c2);
   app.appendChild(grid);
-
   const progCard = el('div', 'stat-card');
   progCard.style.textAlign = 'left';
   progCard.innerHTML = `
@@ -354,7 +263,6 @@ function showStats() {
     <div style="font-size: 13px; color: var(--mute); margin-top: 10px;">Всего отмечено пар: ${attended + missed} из ${total}</div>
   `;
   app.appendChild(progCard);
-
   const resetBtn = el('button', 'link', 'Сбросить всю статистику');
   resetBtn.style.color = 'var(--red)';
   resetBtn.style.marginTop = '20px';
@@ -387,12 +295,10 @@ function show() {
   document.getElementById('title').textContent = 'Расписание ' + group;
   document.getElementById('sub').style.display = 'none';
   app.replaceChildren();
-  
   const topBar = el('div');
   const ch = el('button', 'link', '← Сменить группу'); ch.onclick = () => { group = null; show(); };
   topBar.appendChild(ch);
   app.appendChild(topBar);
-
   const tabs = el('div', 'tabs');
   [['news', 'Новости'], ['day', 'Сегодня'], ['week', 'Неделя'], ['bells', 'Звонки'], ['stats', 'Статистика']].forEach(([m, t]) => {
     const b = el('button', null, t); b.setAttribute('aria-selected', mode === m);
@@ -400,11 +306,7 @@ function show() {
   });
   app.appendChild(tabs);
 
-  if (mode === 'stats') {
-    showStats();
-    return;
-  }
-
+  if (mode === 'stats') { showStats(); return; }
   if (!dates.length && mode !== 'bells') { app.appendChild(el('div', 'empty', 'Нет данных.')); return; }
   const t = iso(new Date());
 
@@ -416,7 +318,6 @@ function show() {
     p.disabled = idx === 0; n.disabled = idx >= dates.length - 1;
     p.onclick = () => { idx--; show(); }; n.onclick = () => { idx++; show(); };
     nav.append(p, n); head.appendChild(nav); app.appendChild(head);
-    
     const ls = data.days[key].groups[group] || [];
     if (!ls.length) {
         const emptyBlock = el('div', 'empty');
@@ -444,35 +345,22 @@ function show() {
     const todayBells = bellsFor(todayWeekday);
     const now = new Date();
     const currentTime = now.getHours() * 60 + now.getMinutes();
-
     Object.entries(todayBells).forEach(([num, times]) => {
       const [start, end] = times;
       const [startH, startM] = start.split(':').map(Number);
       const [endH, endM] = end.split(':').map(Number);
       const startMin = startH * 60 + startM;
       const endMin = endH * 60 + endM;
-      
-      let status = "";
-      let isActive = false;
-      
-      if (currentTime >= startMin && currentTime <= endMin) {
-          status = "Идет сейчас";
-          isActive = true;
-      } else if (currentTime < startMin) {
-          status = "Скоро";
-      } else {
-          status = "Прошла";
-      }
-
+      let status = ""; let isActive = false;
+      if (currentTime >= startMin && currentTime <= endMin) { status = "Идет сейчас"; isActive = true; }
+      else if (currentTime < startMin) { status = "Скоро"; }
+      else { status = "Прошла"; }
       const card = el('div', 'bell-card' + (isActive ? ' active' : ''));
       const numEl = el('div', 'bell-num', num);
       const timeEl = el('div', 'bell-times');
       timeEl.innerHTML = `<span>${start} – ${end}</span><span class="bell-duration">${(endMin - startMin)} минут</span>`;
       const statusEl = el('div', 'bell-status', status);
-      if (isActive) {
-          statusEl.style.background = 'var(--mark)';
-          statusEl.style.color = 'var(--markink)';
-      }
+      if (isActive) { statusEl.style.background = 'var(--mark)'; statusEl.style.color = 'var(--markink)'; }
       card.append(numEl, timeEl, statusEl);
       app.appendChild(card);
     });
@@ -489,7 +377,6 @@ function show() {
       </div>
     `;
     app.appendChild(tgCard);
-
     const quotes = [
       "У тебя всё получится! Главное — не сдаваться. 💪",
       "Знания — это сила. Хорошей учёбы! 📚",
@@ -513,7 +400,6 @@ function show() {
     quoteContent.textContent = quotes[dayIndex];
     quoteCard.appendChild(quoteContent);
     app.appendChild(quoteCard);
-
     if (!data.news || !data.news.length) {
       app.appendChild(el('div', 'empty', 'Пока новостей нет.'));
     } else {
@@ -528,7 +414,6 @@ function show() {
   }
 }
 
-// Безопасная загрузка
 fetch('schedule.json?v=' + new Date().getTime())
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(j => {
