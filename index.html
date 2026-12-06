@@ -82,6 +82,7 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .progress-bar { width: 100%; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 10px; }
 .progress-fill { height: 100%; background: var(--green); border-radius: 6px; transition: width 0.5s; }
 
+/* Стили для звонков */
 .bell-card { display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: all 0.2s; }
 .bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); }
 .bell-num { font-size: 20px; font-weight: 800; width: 40px; text-align: center; color: var(--mark); }
@@ -164,11 +165,38 @@ notifyToggle.addEventListener('click', () => {
   }
 });
 
+// --- ЗВОНКИ (ОБНОВЛЕНЫ ПО ФОТО) ---
 const BELLS = {
-  mon: {1:['8:45','10:15'],2:['10:25','12:05'],3:['12:50','14:20'],4:['14:40','16:10'],5:['16:15','17:45']},
-  std: {1:['8:00','9:30'],2:['9:35','11:15'],3:['11:35','13:15'],4:['13:35','15:05'],5:['15:25','16:55'],6:['17:00','18:30']}
+  // Понедельник (Разговоры о важном)
+  mon: {
+    1: ['8:45', '10:15'], // 1 пара
+    2: ['10:25', '11:10'], // 2 пара
+    3: ['12:10', '12:40'], // Разговоры о важном (по факту это классный час)
+    4: ['12:50', '14:20'], // 4 пара
+    5: ['14:40', '16:10'], // 5 пара
+    6: ['16:15', '17:45']  // 6 пара
+  },
+  // Вторник - Пятница
+  std: {
+    1: ['8:00', '9:30'],
+    2: ['9:35', '10:20'],
+    3: ['11:35', '12:20'],
+    4: ['13:35', '15:05'],
+    5: ['15:25', '16:55'],
+    6: ['17:00', '18:30']
+  },
+  // Суббота (выходной)
+  sat: {},
+  // Воскресенье (выходной)
+  sun: {}
 };
-const bellsFor = w => w === 'понедельник' ? BELLS.mon : (['суббота','воскресенье'].includes(w) ? {} : BELLS.std);
+
+const bellsFor = w => {
+  if (w === 'понедельник') return BELLS.mon;
+  if (['суббота', 'воскресенье'].includes(w)) return BELLS.sat;
+  return BELLS.std;
+};
+
 const norm = s => s.toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -341,29 +369,47 @@ function show() {
       }
     });
   } else if (mode === 'bells') {
+    // --- ВКЛАДКА ЗВОНКИ (ОБНОВЛЕНА) ---
     const todayWeekday = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][new Date().getDay()];
     const todayBells = bellsFor(todayWeekday);
     const now = new Date();
     const currentTime = now.getHours() * 60 + now.getMinutes();
-    Object.entries(todayBells).forEach(([num, times]) => {
-      const [start, end] = times;
-      const [startH, startM] = start.split(':').map(Number);
-      const [endH, endM] = end.split(':').map(Number);
-      const startMin = startH * 60 + startM;
-      const endMin = endH * 60 + endM;
-      let status = ""; let isActive = false;
-      if (currentTime >= startMin && currentTime <= endMin) { status = "Идет сейчас"; isActive = true; }
-      else if (currentTime < startMin) { status = "Скоро"; }
-      else { status = "Прошла"; }
-      const card = el('div', 'bell-card' + (isActive ? ' active' : ''));
-      const numEl = el('div', 'bell-num', num);
-      const timeEl = el('div', 'bell-times');
-      timeEl.innerHTML = `<span>${start} – ${end}</span><span class="bell-duration">${(endMin - startMin)} минут</span>`;
-      const statusEl = el('div', 'bell-status', status);
-      if (isActive) { statusEl.style.background = 'var(--mark)'; statusEl.style.color = 'var(--markink)'; }
-      card.append(numEl, timeEl, statusEl);
-      app.appendChild(card);
-    });
+
+    if (Object.keys(todayBells).length === 0) {
+      app.appendChild(el('div', 'empty', 'Сегодня выходной. Отдыхайте! 🎉'));
+    } else {
+      Object.entries(todayBells).forEach(([num, times]) => {
+        const [start, end] = times;
+        const [startH, startM] = start.split(':').map(Number);
+        const [endH, endM] = end.split(':').map(Number);
+        const startMin = startH * 60 + startM;
+        const endMin = endH * 60 + endM;
+        
+        let status = "";
+        let isActive = false;
+        
+        if (currentTime >= startMin && currentTime <= endMin) {
+            status = "Идет сейчас";
+            isActive = true;
+        } else if (currentTime < startMin) {
+            status = "Скоро";
+        } else {
+            status = "Прошла";
+        }
+
+        const card = el('div', 'bell-card' + (isActive ? ' active' : ''));
+        const numEl = el('div', 'bell-num', num);
+        const timeEl = el('div', 'bell-times');
+        timeEl.innerHTML = `<span>${start} – ${end}</span><span class="bell-duration">${(endMin - startMin)} минут</span>`;
+        const statusEl = el('div', 'bell-status', status);
+        if (isActive) {
+            statusEl.style.background = 'var(--mark)';
+            statusEl.style.color = 'var(--markink)';
+        }
+        card.append(numEl, timeEl, statusEl);
+        app.appendChild(card);
+      });
+    }
   } else if (mode === 'news') {
     const tgCard = document.createElement('a');
     tgCard.href = 'https://t.me/aask_shedule';
