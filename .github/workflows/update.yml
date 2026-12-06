@@ -2,15 +2,21 @@ name: Automatic Schedule Update
 
 on:
   schedule:
-    - cron: "0 */12 * * *"
+    # Запуск каждый день в 06:00 UTC (13:00 по Барнаулу)
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: schedule-update
+  cancel-in-progress: false
+
 jobs:
   update-schedule:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
