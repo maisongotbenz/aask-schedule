@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Расписание · ААСК</title>
-<meta name="theme-color" content="#1d2330">
+<meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,101 +14,179 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
+/* --- БАЗОВЫЕ ПЕРЕМЕННЫЕ (СВЕТЛАЯ ТЕМА) --- */
 :root {
-  --bg: #f5f5f7; --card: #ffffff; --ink: #1d1d1f; --mute: #86868b;
-  --line: #e5e5ea; --mark: #f2b705; --markink: #1d1d1f; --steel: #0071e3;
-  --shadow: 0 4px 24px rgba(0,0,0,0.06); --radius: 16px;
-  --green: #34c759; --red: #ff3b30;
+  --bg: #f0f4f8;
+  --card: #ffffff;
+  --ink: #0f172a;
+  --mute: #64748b;
+  --line: #e2e8f0;
+  --mark: linear-gradient(135deg, #fbbf24, #f59e0b);
+  --markink: #1e293b;
+  --steel: #3b82f6;
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  --radius: 20px;
+  --green: #10b981;
+  --red: #ef4444;
 }
+
+/* --- ТЕМНАЯ ТЕМА --- */
 [data-theme="dark"] {
-  --bg: #000000; --card: #1c1c1e; --ink: #f5f5f7; --mute: #86868b;
-  --line: #38383a; --mark: #f2b705; --markink: #000000; --steel: #2997ff;
-  --shadow: 0 4px 24px rgba(0,0,0,0.5);
+  --bg: #0f172a;
+  --card: #1e293b;
+  --ink: #f8fafc;
+  --mute: #94a3b8;
+  --line: #334155;
+  --mark: linear-gradient(135deg, #fbbf24, #f59e0b);
+  --markink: #0f172a;
+  --steel: #60a5fa;
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
 }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
 body {
-  background: var(--bg); color: var(--ink);
+  background: var(--bg);
+  color: var(--ink);
   font: 16px/1.5 Onest, system-ui, -apple-system, sans-serif;
-  min-height: 100vh; transition: background 0.3s, color 0.3s;
+  min-height: 100vh;
+  transition: background 0.3s, color 0.3s;
+  -webkit-font-smoothing: antialiased;
 }
-main { max-width: 600px; margin: 0 auto; padding: 20px 16px 60px; }
 
-h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
-.sub { margin-top: 6px; color: var(--mute); font-size: 15px; font-weight: 500; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px 80px; }
 
+/* --- ТИПОГРАФИКА --- */
+h1 { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -1px; }
+.sub { margin-top: 8px; color: var(--mute); font-size: 15px; font-weight: 500; }
+
+/* --- КНОПКИ И ИНТЕРФЕЙС --- */
 button { font: inherit; cursor: pointer; color: inherit; border: none; background: none; transition: all 0.2s; }
+button:active { transform: scale(0.96); }
+
 .link { color: var(--steel); font-weight: 600; padding: 8px 0; display: inline-block; }
 
-.tabs { display: flex; gap: 4px; margin: 20px 0; padding: 4px; background: var(--line); border-radius: 12px; overflow-x: auto; }
-.tabs button { flex: 1; padding: 10px; border-radius: 10px; color: var(--mute); font-weight: 600; font-size: 14px; white-space: nowrap; }
-.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.tabs { display: flex; gap: 6px; margin: 24px 0; padding: 6px; background: var(--line); border-radius: 16px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: 1; padding: 12px; border-radius: 12px; color: var(--mute); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: translateY(-1px); }
 
-.search { width: 100%; margin: 16px 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
-.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
-.chips button { padding: 14px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 600; }
+.search { width: 100%; margin: 16px 0 12px; padding: 16px 20px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; transition: border-color 0.2s; }
+.search:focus { outline: none; border-color: var(--steel); }
 
-.dayhead { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; margin-bottom: 12px; }
-.dayhead h2 { font-size: 22px; font-weight: 700; }
-.dayhead small { display: block; color: var(--mute); font-size: 14px; margin-top: 2px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+.chips button { padding: 16px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); font-weight: 600; font-size: 16px; }
+.chips button:hover { border-color: var(--steel); color: var(--steel); }
+
+/* --- ШАПКА ДНЯ --- */
+.dayhead { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; margin-bottom: 16px; }
+.dayhead h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+.dayhead small { display: block; color: var(--mute); font-weight: 500; font-size: 14px; margin-top: 4px; }
 
 .nav { display: flex; gap: 8px; }
-.nav button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); display: grid; place-items: center; font-size: 20px; }
+.nav button { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); display: grid; place-items: center; font-size: 20px; }
 .nav button:disabled { opacity: 0.3; cursor: default; }
 
-.lesson { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: border-color 0.2s; }
-.lesson.attended { border-color: var(--green); background: rgba(52, 199, 89, 0.05); }
-.lesson.missed { border-color: var(--red); background: rgba(255, 59, 48, 0.05); }
+/* --- КАРТОЧКА ПАРЫ (С АНИМАЦИЕЙ) --- */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
-.num { display: grid; place-items: center; height: 56px; border-radius: 12px; background: var(--mark); color: var(--markink); font-size: 24px; font-weight: 800; }
-.subject { font-weight: 600; font-size: 17px; margin-bottom: 6px; }
-.meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--mute); font-size: 14px; }
-.time { font-size: 13px; color: var(--steel); font-weight: 700; margin-bottom: 4px; }
-.room { padding: 4px 10px; border-radius: 8px; background: var(--line); font-weight: 600; font-size: 13px; }
-.tag { padding: 4px 10px; border-radius: 8px; background: rgba(0, 113, 227, 0.1); color: var(--steel); font-weight: 600; font-size: 13px; }
+.lesson {
+  display: grid; grid-template-columns: 64px 1fr auto; gap: 16px;
+  padding: 20px; margin-bottom: 12px;
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: slideUp 0.3s ease-out forwards;
+  border: 1px solid var(--line);
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.lesson:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+.lesson.attended { border-color: var(--green); background: rgba(16, 185, 129, 0.05); }
+.lesson.missed { border-color: var(--red); background: rgba(239, 68, 68, 0.05); }
 
-.mark-buttons { display: flex; flex-direction: column; gap: 4px; justify-content: center; }
-.mark-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; font-size: 16px; opacity: 0.6; }
-.mark-btn:hover { opacity: 1; transform: scale(1.05); }
-.mark-btn.active { opacity: 1; border-color: transparent; }
+.num {
+  display: grid; place-items: center; height: 64px;
+  border-radius: 16px; background: var(--mark); color: var(--markink);
+  font-size: 26px; font-weight: 800;
+}
+
+.subject { font-weight: 700; font-size: 18px; line-height: 1.3; margin-bottom: 8px; }
+.meta { display: flex; flex-wrap: wrap; gap: 12px; color: var(--mute); font-size: 14px; align-items: center; }
+
+/* Иконки и плашки */
+.icon { width: 18px; height: 18px; fill: currentColor; opacity: 0.7; margin-right: 4px; vertical-align: text-bottom; }
+.room { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: var(--line); color: var(--ink); font-weight: 600; font-size: 13px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 8px; background: rgba(59, 130, 246, 0.1); color: var(--steel); font-weight: 600; font-size: 13px; }
+.time { font-size: 13px; color: var(--steel); font-weight: 700; margin-bottom: 6px; }
+
+/* Кнопки отметок */
+.mark-buttons { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.mark-btn {
+  width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); display: grid; place-items: center; font-size: 20px;
+  opacity: 0.5; transition: all 0.2s;
+}
+.mark-btn:hover { opacity: 1; transform: scale(1.1); }
+.mark-btn.active { opacity: 1; border-color: transparent; transform: scale(1); }
 .mark-btn.attended-btn.active { background: var(--green); color: #fff; }
 .mark-btn.missed-btn.active { background: var(--red); color: #fff; }
 
-.note, .empty { padding: 20px; border-radius: var(--radius); background: var(--card); color: var(--mute); text-align: center; font-weight: 500; margin-bottom: 16px; }
+/* --- ПУСТЫЕ СОСТОЯНИЯ --- */
+.note, .empty { padding: 24px; border-radius: var(--radius); background: var(--card); color: var(--mute); text-align: center; font-weight: 500; box-shadow: var(--shadow); margin-bottom: 16px; }
 
-.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
-.stat-card { padding: 16px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); text-align: center; }
-.stat-value { font-size: 28px; font-weight: 800; margin-bottom: 4px; }
-.stat-label { font-size: 13px; color: var(--mute); }
-.progress-bar { width: 100%; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 10px; }
-.progress-fill { height: 100%; background: var(--green); border-radius: 6px; transition: width 0.5s; }
+/* --- СТАТИСТИКА --- */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+.stat-card { padding: 20px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); text-align: center; box-shadow: var(--shadow); }
+.stat-value { font-size: 32px; font-weight: 800; margin-bottom: 4px; }
+.stat-label { font-size: 14px; color: var(--mute); font-weight: 500; }
+.progress-bar { width: 100%; height: 14px; background: var(--line); border-radius: 7px; overflow: hidden; margin-top: 12px; }
+.progress-fill { height: 100%; background: var(--green); border-radius: 7px; transition: width 0.5s; }
 
-/* Стили для звонков */
-.bell-card { display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: all 0.2s; }
-.bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); }
-.bell-num { font-size: 20px; font-weight: 800; width: 40px; text-align: center; color: var(--mark); }
-.bell-times { display: flex; flex-direction: column; font-weight: 600; font-size: 15px; }
-.bell-duration { font-size: 13px; color: var(--mute); font-weight: 400; margin-top: 2px; }
-.bell-status { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--line); color: var(--mute); }
+/* --- ЗВОНКИ --- */
+.bell-card {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px; margin-bottom: 12px; background: var(--card);
+  border-radius: var(--radius); border: 1px solid var(--line);
+  transition: all 0.2s; box-shadow: var(--shadow);
+}
+.bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); transform: scale(1.02); }
+.bell-num { font-size: 22px; font-weight: 800; width: 48px; text-align: center; color: var(--mark); }
+.bell-times { display: flex; flex-direction: column; font-weight: 600; font-size: 16px; }
+.bell-duration { font-size: 14px; color: var(--mute); font-weight: 400; margin-top: 4px; }
+.bell-status { font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 8px; background: var(--line); color: var(--mute); }
 
+/* --- TELEGRAM --- */
 .tg-card {
   display: flex; align-items: center; gap: 14px;
-  padding: 16px; margin-bottom: 16px;
+  padding: 20px; margin-bottom: 20px;
   background: #2AABEE; color: #ffffff;
   border-radius: var(--radius); text-decoration: none;
   box-shadow: 0 4px 16px rgba(42, 171, 238, 0.3);
   transition: transform 0.2s;
 }
 .tg-card:hover { transform: translateY(-2px); }
-.tg-icon { width: 32px; height: 32px; fill: #fff; }
+.tg-icon { width: 36px; height: 36px; fill: #fff; }
 .tg-text { display: flex; flex-direction: column; line-height: 1.3; }
-.tg-title { font-weight: 700; font-size: 16px; }
-.tg-desc { font-size: 13px; opacity: 0.9; }
+.tg-title { font-weight: 700; font-size: 18px; }
+.tg-desc { font-size: 14px; opacity: 0.9; }
 
+/* --- УПРАВЛЕНИЕ ТЕМОЙ --- */
 .top-controls { position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 20; }
-.icon-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 20px; border: 1px solid var(--line); }
+.icon-btn { width: 48px; height: 48px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 22px; border: 1px solid var(--line); box-shadow: var(--shadow); }
 
-footer { margin-top: 40px; font-size: 13px; color: var(--mute); text-align: center; }
+/* --- ПОДВАЛ --- */
+footer { margin-top: 40px; font-size: 14px; color: var(--mute); text-align: center; line-height: 1.6; }
 footer a { color: var(--steel); text-decoration: none; }
+footer a:hover { text-decoration: underline; }
+
+/* Адаптив */
+@media (max-width: 400px) {
+  h1 { font-size: 28px; }
+  .lesson { grid-template-columns: 56px 1fr auto; padding: 16px; }
+  .num { height: 56px; font-size: 22px; }
+}
 </style>
 </head>
 <body>
@@ -165,30 +243,23 @@ notifyToggle.addEventListener('click', () => {
   }
 });
 
-// --- ЗВОНКИ (СТАТИЧНЫЕ, ВСЕГДА ПОКАЗАНЫ) ---
-const BELLS_MON = {
-  1: ['8:45', '10:15'],
-  2: ['10:25', '11:10'],
-  3: ['12:10', '12:40'], // Разговоры о важном
-  4: ['12:50', '14:20'],
-  5: ['14:40', '16:10'],
-  6: ['16:15', '17:45']
-};
-const BELLS_STD = {
-  1: ['8:00', '9:30'],
-  2: ['9:35', '10:20'],
-  3: ['11:35', '12:20'],
-  4: ['13:35', '15:05'],
-  5: ['15:25', '16:55'],
-  6: ['17:00', '18:30']
-};
-const BELLS_SAT = {}; // Выходной
+// --- ЗВОНКИ ---
+const BELLS_MON = { 1: ['8:45', '10:15'], 2: ['10:25', '11:10'], 3: ['12:10', '12:40'], 4: ['12:50', '14:20'], 5: ['14:40', '16:10'], 6: ['16:15', '17:45'] };
+const BELLS_STD = { 1: ['8:00', '9:30'], 2: ['9:35', '10:20'], 3: ['11:35', '12:20'], 4: ['13:35', '15:05'], 5: ['15:25', '16:55'], 6: ['17:00', '18:30'] };
+const BELLS_SAT = {};
 
 const norm = s => s.toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 const fmt = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}); };
-const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.innerHTML = x; return e; };
+
+// --- ИКОНКИ ---
+const ICONS = {
+  room: '<svg class="icon" viewBox="0 0 24 24"><path d="M19 19V4a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v15H3v2h18v-2h-2zm-7-9a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg>',
+  teacher: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>',
+  subgroup: '<svg class="icon" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>'
+};
 
 const getAttendance = () => JSON.parse(localStorage.getItem('attendance') || '{}');
 const saveAttendance = (data) => localStorage.setItem('attendance', JSON.stringify(data));
@@ -219,26 +290,34 @@ function createLessonCard(lesson, weekday, dateKey) {
   const status = att[id];
   if (status === 'attended') c.classList.add('attended');
   if (status === 'missed') c.classList.add('missed');
+  
   c.appendChild(el('div', 'num', lesson.n));
+  
   const b = el('div');
-  // Ищем звонки для дня
+  // Звонки
   let bells = BELLS_STD;
   if (weekday === 'понедельник') bells = BELLS_MON;
   else if (['суббота', 'воскресенье'].includes(weekday)) bells = BELLS_SAT;
   
   const bl = bells[lesson.n];
   if (bl) b.appendChild(el('div', 'time', bl[0] + '–' + bl[1]));
+  
   b.appendChild(el('div', 'subject', lesson.s));
+  
   const m = el('div', 'meta');
-  if (lesson.r) m.appendChild(el('span', 'room', 'ауд. ' + lesson.r));
-  if (lesson.t) m.appendChild(el('span', null, lesson.t));
+  if (lesson.r) m.appendChild(el('span', 'room', ICONS.room + ' ауд. ' + lesson.r));
+  if (lesson.t) m.appendChild(el('span', null, ICONS.teacher + ' ' + lesson.t));
+  if (lesson.p) m.appendChild(el('span', 'tag', ICONS.subgroup + ' подгруппа'));
+  
   b.appendChild(m);
+  
   const btns = el('div', 'mark-buttons');
   const btnAttended = el('button', 'mark-btn attended-btn' + (status === 'attended' ? ' active' : ''), '✅');
   btnAttended.onclick = (e) => { e.stopPropagation(); toggleMark(dateKey, lesson.n, 'attended'); };
   const btnMissed = el('button', 'mark-btn missed-btn' + (status === 'missed' ? ' active' : ''), '❌');
   btnMissed.onclick = (e) => { e.stopPropagation(); toggleMark(dateKey, lesson.n, 'missed'); };
   btns.append(btnAttended, btnMissed);
+  
   c.append(b, btns);
   return c;
 }
@@ -350,7 +429,7 @@ function show() {
     const now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)), sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
     let list = dates.filter(k => k >= iso(mon) && k <= iso(sun)); if (!list.length) list = dates.slice(-7);
     list.forEach(k => { const d = data.days[k];
-      app.appendChild(el('h2', null, cap(d.weekday) + ', ' + fmt(k))).style.cssText = 'margin: 20px 0 10px; font-size: 18px;';
+      app.appendChild(el('h2', null, cap(d.weekday) + ', ' + fmt(k))).style.cssText = 'margin: 24px 0 12px; font-size: 18px; font-weight: 700;';
       const ls = data.days[k].groups[group] || []; 
       if (!ls.length) {
           const emptyBlock = el('div', 'empty');
@@ -361,11 +440,8 @@ function show() {
       }
     });
   } else if (mode === 'bells') {
-    // --- СТАТИЧЕСКОЕ РАСПИСАНИЕ ЗВОНКОВ ---
-    
-    // Функция для отрисовки одного блока
     const renderBells = (title, bells) => {
-        app.appendChild(el('h2', null, title)).style.cssText = 'margin: 20px 0 10px; font-size: 18px; color: var(--steel);';
+        app.appendChild(el('h2', null, title)).style.cssText = 'margin: 24px 0 12px; font-size: 18px; color: var(--steel); font-weight: 700;';
         Object.entries(bells).forEach(([num, times]) => {
             const [start, end] = times;
             const [startH, startM] = start.split(':').map(Number);
@@ -381,74 +457,12 @@ function show() {
             app.appendChild(card);
         });
     };
-
-    // Рисуем оба блока
     renderBells("Понедельник", BELLS_MON);
     renderBells("Вторник – Пятница", BELLS_STD);
-    
   } else if (mode === 'news') {
     const tgCard = document.createElement('a');
     tgCard.href = 'https://t.me/aask_shedule';
     tgCard.target = '_blank';
     tgCard.className = 'tg-card';
     tgCard.innerHTML = `
-      <svg class="tg-icon" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
-      <div class="tg-text">
-        <span class="tg-title">Наш Telegram-канал</span>
-        <span class="tg-desc">Новости сайта и обновления расписания</span>
-      </div>
-    `;
-    app.appendChild(tgCard);
-    const quotes = [
-      "У тебя всё получится! Главное — не сдаваться. 💪",
-      "Знания — это сила. Хорошей учёбы! 📚",
-      "Даже маленький шаг вперёд — это прогресс. 🚀",
-      "Сегодня отличный день, чтобы узнать что-то новое. 🌟",
-      "Ты справишься с любой сессией! Держись! 🔥",
-      "Не забывай отдыхать. Твой мозг скажет спасибо. 🧠",
-      "Ошибки — это часть пути к успеху. Не бойся их. 🛤️",
-      "Ты молодец, что заботишься о своём расписании! 📅",
-      "Верь в себя, и всё получится. ✨",
-      "Каждая пара — это шаг к твоей будущей профессии. 🎓"
-    ];
-    const dayIndex = new Date().getDate() % quotes.length;
-    const quoteCard = el('div', 'lesson'); 
-    quoteCard.style.gridTemplateColumns = '1fr';
-    quoteCard.style.background = 'var(--mark)';
-    quoteCard.style.color = 'var(--markink)';
-    quoteCard.style.border = 'none';
-    const quoteContent = el('div');
-    quoteContent.style.cssText = 'text-align: center; font-size: 17px; font-weight: 700; padding: 8px;';
-    quoteContent.textContent = quotes[dayIndex];
-    quoteCard.appendChild(quoteContent);
-    app.appendChild(quoteCard);
-    if (!data.news || !data.news.length) {
-      app.appendChild(el('div', 'empty', 'Пока новостей нет.'));
-    } else {
-      data.news.forEach(n => {
-        const c = el('div', 'lesson'); c.style.gridTemplateColumns = '1fr';
-        const b = el('div'); 
-        const d = el('div', null, n.date); d.style.cssText = 'font-size:13px; color:var(--steel); font-weight:700; margin-bottom:4px;';
-        b.appendChild(d); b.appendChild(el('div', 'subject', n.text));
-        c.appendChild(b); app.appendChild(c);
-      });
-    }
-  }
-}
-
-fetch('schedule.json?v=' + new Date().getTime())
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(j => {
-    data = j;
-    dates = Object.keys(j.days || {}).sort();
-    data.groups = (j.groups || []).sort();
-    const saved = localStorage.getItem('group');
-    if (saved && data.groups.includes(saved)) group = saved;
-    show();
-  })
-  .catch(e => {
-    app.replaceChildren(el('div', 'empty', 'Ошибка загрузки данных: ' + e.message));
-  });
-</script>
-</body>
-</html>
+      <svg class="tg-icon" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302
