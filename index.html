@@ -108,6 +108,8 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 
 footer { margin-top: 40px; font-size: 13px; color: var(--mute); text-align: center; }
 footer a { color: var(--steel); text-decoration: none; }
+
+.test-btn { display: block; width: 100%; padding: 12px; margin-top: 20px; background: var(--steel); color: #fff; border-radius: 12px; font-weight: 600; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -121,6 +123,9 @@ footer a { color: var(--steel); text-decoration: none; }
   <h1 id="title">Расписание ААСК</h1>
   <p class="sub" id="sub">Алтайский архитектурно-строительный колледж</p>
   <div id="app"><div class="empty">Загружаю расписание…</div></div>
+  
+  <!-- Тестовая кнопка -->
+  <button class="test-btn" id="testNotifyBtn" style="display: none;">Тест уведомления (через 5 сек)</button>
 </main>
 
 <script>
@@ -144,17 +149,26 @@ themeToggle.addEventListener('click', () => {
 
 // --- УВЕДОМЛЕНИЯ ---
 const notifyToggle = document.getElementById('notifyToggle');
+const testNotifyBtn = document.getElementById('testNotifyBtn');
+
 if ("Notification" in window) {
   notifyToggle.style.display = 'grid';
-  if (Notification.permission === 'granted') notifyToggle.textContent = '🔔';
-  else if (Notification.permission === 'denied') { notifyToggle.textContent = '🔕'; notifyToggle.style.opacity = '0.5'; }
+  if (Notification.permission === 'granted') {
+    notifyToggle.textContent = '🔔';
+    testNotifyBtn.style.display = 'block';
+  } else if (Notification.permission === 'denied') {
+    notifyToggle.textContent = '🔕';
+    notifyToggle.style.opacity = '0.5';
+  }
 }
+
 notifyToggle.addEventListener('click', () => {
   if (Notification.permission !== 'granted') {
     Notification.requestPermission().then(permission => {
       if (permission === 'granted') {
         notifyToggle.textContent = '🔔';
         notifyToggle.style.opacity = '1';
+        testNotifyBtn.style.display = 'block';
         new Notification("Уведомления включены!", { body: "Мы предупредим вас о начале пары." });
       } else {
         notifyToggle.textContent = '🔕';
@@ -162,6 +176,21 @@ notifyToggle.addEventListener('click', () => {
       }
     });
   }
+});
+
+testNotifyBtn.addEventListener('click', () => {
+  if (Notification.permission !== 'granted') {
+    alert('Сначала включите уведомления (нажмите на колокольчик)!');
+    return;
+  }
+  testNotifyBtn.textContent = 'Уведомление придет через 5 сек...';
+  setTimeout(() => {
+    new Notification("Тест уведомления!", {
+      body: "Если вы это видите, значит уведомления работают. 🎉",
+      icon: "/icons/apple-touch-icon.png"
+    });
+    testNotifyBtn.textContent = 'Тест уведомления (через 5 сек)';
+  }, 5000);
 });
 
 const BELLS = {
