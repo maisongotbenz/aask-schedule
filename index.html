@@ -82,12 +82,17 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .progress-bar { width: 100%; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 10px; }
 .progress-fill { height: 100%; background: var(--green); border-radius: 6px; transition: width 0.5s; }
 
+/* Стили для звонков */
 .bell-card { display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: all 0.2s; }
 .bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); }
 .bell-num { font-size: 20px; font-weight: 800; width: 40px; text-align: center; color: var(--mark); }
 .bell-times { display: flex; flex-direction: column; font-weight: 600; font-size: 15px; }
 .bell-duration { font-size: 13px; color: var(--mute); font-weight: 400; margin-top: 2px; }
 .bell-status { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--line); color: var(--mute); }
+
+/* Полоса прогресса внутри звонка */
+.bell-progress { width: 100%; height: 6px; background: var(--line); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.bell-progress-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width 1s linear; }
 
 .tg-card {
   display: flex; align-items: center; gap: 14px;
@@ -341,8 +346,16 @@ function show() {
       }
     });
   } else if (mode === 'bells') {
-    const renderBells = (title, bells) => {
+    const todayWeekday = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][new Date().getDay()];
+    const isWeekend = ['суббота', 'воскресенье'].includes(todayWeekday);
+    const todayBells = isWeekend ? {} : bellsFor(todayWeekday);
+    const now = new Date();
+    const currentTime = now.getHours() * 60 + now.getMinutes();
+
+    const renderBells = (title, bells, isToday) => {
+        if (Object.keys(bells).length === 0) return;
         app.appendChild(el('h2', null, title)).style.cssText = 'margin: 20px 0 10px; font-size: 18px; color: var(--steel);';
+        
         Object.entries(bells).forEach(([num, times]) => {
             const [start, end] = times;
             const [startH, startM] = start.split(':').map(Number);
@@ -354,12 +367,41 @@ function show() {
             const numEl = el('div', 'bell-num', num);
             const timeEl = el('div', 'bell-times');
             timeEl.innerHTML = `<span>${start} – ${end}</span><span class="bell-duration">${(endMin - startMin)} минут</span>`;
+            
+            // Проверка "идет сейчас"
+            if (isToday && currentTime >= startMin && currentTime <= endMin) {
+                card.classList.add('active');
+                const statusEl = el('div', 'bell-status', 'Идет сейчас');
+                statusEl.style.background = 'var(--mark)';
+                statusEl.style.color = 'var(--markink)';
+                timeEl.appendChild(statusEl);
+                
+                // Полоса прогресса
+                const progressPercent = Math.min(100, Math.max(0, Math.round(((currentTime - startMin) / (endMin - startMin)) * 100)));
+                const progressBar = el('div', 'bell-progress');
+                const progressFill = el('div', 'bell-progress-fill');
+                progressFill.style.width = `${progressPercent}%`;
+                progressBar.appendChild(progressFill);
+                timeEl.appendChild(progressBar);
+            } else if (isToday && currentTime < startMin) {
+                 const statusEl = el('div', 'bell-status', 'Скоро');
+                 timeEl.appendChild(statusEl);
+            } else if (isToday) {
+                 const statusEl = el('div', 'bell-status', 'Прошла');
+                 timeEl.appendChild(statusEl);
+            }
+
             card.append(numEl, timeEl);
             app.appendChild(card);
         });
     };
-    renderBells("Понедельник", BELLS.mon);
-    renderBells("Вторник – Пятница", BELLS.std);
+
+    if (isWeekend) {
+        app.appendChild(el('div', 'empty', 'Сегодня выходной. Отдыхайте! 🎉'));
+    } else {
+        renderBells("Понедельник", BELLS.mon, todayWeekday === 'понедельник');
+        renderBells("Вторник – Пятница", BELLS.std, !['понедельник', 'суббота', 'воскресенье'].includes(todayWeekday));
+    }
   } else if (mode === 'news') {
     const tgCard = document.createElement('a');
     tgCard.href = 'https://t.me/aask_shedule';
