@@ -117,6 +117,18 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .bell-progress { width: 100%; height: 4px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; }
 .bell-progress-fill { height: 100%; background: var(--green); border-radius: 2px; transition: width 1s linear; }
 
+/* --- ПЕРЕМЕНЫ --- */
+.peremena {
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px 0; margin: -4px 0 4px; 
+  font-size: 12px; font-weight: 600; color: var(--mute);
+  opacity: 0.7;
+}
+.peremena::before, .peremena::after {
+  content: ''; flex: 1; height: 1px; background: var(--line);
+  margin: 0 10px;
+}
+
 .tg-card {
   display: flex; align-items: center; gap: 14px;
   padding: 16px; margin-bottom: 16px;
@@ -196,7 +208,7 @@ const BELLS = {
   mon: {1:['8:45','10:15'],2:['10:25','11:10'],3:['12:10','12:40'],4:['12:50','14:20'],5:['14:40','16:10'],6:['16:15','17:45']},
   std: {1:['8:00','9:30'],2:['9:35','10:20'],3:['11:35','12:20'],4:['13:35','15:05'],5:['15:25','16:55'],6:['17:00','18:30']}
 };
-const bellsFor = w => w === 'понедельник' ? BELLS.mon : (['суббота','воскресенье'].includes(w) ? {} : BELLS.std);
+
 const norm = s => s.toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -234,8 +246,13 @@ function createLessonCard(lesson, weekday, dateKey) {
   if (status === 'missed') c.classList.add('missed');
   c.appendChild(el('div', 'num', lesson.n));
   const b = el('div');
-  const bl = bellsFor(weekday)[lesson.n];
+  
+  let bells = BELLS.std;
+  if (weekday === 'понедельник') bells = BELLS.mon;
+  
+  const bl = bells[lesson.n];
   if (bl) b.appendChild(el('div', 'time', bl[0] + '–' + bl[1]));
+  
   b.appendChild(el('div', 'subject', lesson.s));
   const m = el('div', 'meta');
   if (lesson.r) m.appendChild(el('span', 'room', 'ауд. ' + lesson.r));
@@ -379,6 +396,8 @@ function show() {
         
         app.appendChild(el('div', 'bells-section-title', title));
         
+        let prevEndMin = null;
+
         Object.entries(bells).forEach(([num, times]) => {
             const [start, end] = times;
             const [startH, startM] = start.split(':').map(Number);
@@ -386,9 +405,17 @@ function show() {
             const startMin = startH * 60 + startM;
             const endMin = endH * 60 + endM;
             
+            // --- ВСТАВКА ПЕРЕМЕНЫ ---
+            if (prevEndMin !== null && startMin > prevEndMin) {
+                const peremenaDuration = startMin - prevEndMin;
+                const peremenaEl = el('div', 'peremena', `Перемена ${peremenaDuration} мин`);
+                app.appendChild(peremenaEl);
+            }
+            prevEndMin = endMin;
+            // -------------------------
+
             const row = el('div', 'bell-row');
             
-            // Левая часть (номер и время)
             const info = el('div', 'bell-info');
             const numEl = el('div', 'bell-number', num);
             const textEl = el('div');
@@ -397,7 +424,6 @@ function show() {
             textEl.append(timeText, durText);
             info.append(numEl, textEl);
             
-            // Правая часть (статус)
             const right = el('div');
             
             if (isToday && currentTime >= startMin && currentTime <= endMin) {
@@ -485,12 +511,4 @@ fetch('schedule.json?v=' + new Date().getTime())
     dates = Object.keys(j.days || {}).sort();
     data.groups = (j.groups || []).sort();
     const saved = localStorage.getItem('group');
-    if (saved && data.groups.includes(saved)) group = saved;
-    show();
-  })
-  .catch(e => {
-    app.replaceChildren(el('div', 'empty', 'Ошибка загрузки данных: ' + e.message));
-  });
-</script>
-</body>
-</html>
+    if (saved && data
