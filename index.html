@@ -343,7 +343,6 @@ function show() {
   } else if (mode === 'bells') {
     const renderBells = (title, bells) => {
         app.appendChild(el('h2', null, title)).style.cssText = 'margin: 20px 0 10px; font-size: 18px; color: var(--steel);';
-        let prevEndMin = null;
         Object.entries(bells).forEach(([num, times]) => {
             const [start, end] = times;
             const [startH, startM] = start.split(':').map(Number);
@@ -351,13 +350,6 @@ function show() {
             const startMin = startH * 60 + startM;
             const endMin = endH * 60 + endM;
             
-            // Перемена
-            if (prevEndMin !== null && startMin > prevEndMin) {
-                const p = el('div', 'peremena', `Перемена ${startMin - prevEndMin} мин`);
-                app.appendChild(p);
-            }
-            prevEndMin = endMin;
-
             const card = el('div', 'bell-card');
             const numEl = el('div', 'bell-num', num);
             const timeEl = el('div', 'bell-times');
