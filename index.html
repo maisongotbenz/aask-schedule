@@ -86,7 +86,6 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); }
 .bell-num { font-size: 20px; font-weight: 800; width: 40px; text-align: center; color: var(--mark); }
 .bell-times { display: flex; flex-direction: column; font-weight: 600; font-size: 15px; }
-.bell-duration { font-size: 13px; color: var(--mute); font-weight: 400; margin-top: 2px; }
 .bell-status { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--line); color: var(--mute); }
 
 .tg-card {
@@ -345,15 +344,11 @@ function show() {
         app.appendChild(el('h2', null, title)).style.cssText = 'margin: 20px 0 10px; font-size: 18px; color: var(--steel);';
         Object.entries(bells).forEach(([num, times]) => {
             const [start, end] = times;
-            const [startH, startM] = start.split(':').map(Number);
-            const [endH, endM] = end.split(':').map(Number);
-            const startMin = startH * 60 + startM;
-            const endMin = endH * 60 + endM;
             
             const card = el('div', 'bell-card');
             const numEl = el('div', 'bell-num', num);
             const timeEl = el('div', 'bell-times');
-            timeEl.innerHTML = `<span>${start} – ${end}</span><span class="bell-duration">${(endMin - startMin)} минут</span>`;
+            timeEl.innerHTML = `<span>${start} – ${end}</span>`;
             card.append(numEl, timeEl);
             app.appendChild(card);
         });
