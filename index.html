@@ -82,51 +82,12 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .progress-bar { width: 100%; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 10px; }
 .progress-fill { height: 100%; background: var(--green); border-radius: 6px; transition: width 0.5s; }
 
-/* --- ДИЗАЙН ЗВОНКОВ --- */
-.bells-section-title { font-size: 20px; font-weight: 700; margin: 24px 0 12px; color: var(--steel); display: flex; align-items: center; gap: 8px; }
-.bells-section-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-
-.bell-row {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 16px; background: var(--card); border-radius: 12px;
-  margin-bottom: 8px; border: 1px solid var(--line);
-  transition: all 0.2s;
-}
-.bell-row.active {
-  border-color: var(--mark);
-  background: rgba(242, 183, 5, 0.05);
-  box-shadow: 0 4px 12px rgba(242, 183, 5, 0.15);
-}
-.bell-info { display: flex; align-items: center; gap: 14px; }
-.bell-number {
-  width: 40px; height: 40px; border-radius: 10px;
-  background: var(--line); color: var(--ink);
-  display: grid; place-items: center; font-weight: 800; font-size: 18px;
-}
-.bell-row.active .bell-number { background: var(--mark); color: var(--markink); }
-.bell-time-text { font-weight: 600; font-size: 16px; }
-.bell-duration-text { font-size: 13px; color: var(--mute); margin-top: 2px; }
-
-.bell-status-badge {
-  font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px;
-  background: var(--line); color: var(--mute);
-}
-.bell-row.active .bell-status-badge { background: var(--mark); color: var(--markink); }
-
-.bell-progress { width: 100%; height: 4px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; }
-.bell-progress-fill { height: 100%; background: var(--green); border-radius: 2px; transition: width 1s linear; }
-
-/* --- ПЕРЕМЕНЫ --- */
-.peremena {
-  display: flex; align-items: center; justify-content: center;
-  padding: 2px 0; margin: 0 0 6px; 
-  font-size: 12px; font-weight: 600; color: var(--mute);
-  opacity: 0.7;
-}
-.peremena::before, .peremena::after {
-  content: ''; flex: 1; height: 1px; background: var(--line);
-  margin: 0 10px;
-}
+.bell-card { display: flex; justify-content: space-between; align-items: center; padding: 16px; margin-bottom: 10px; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); transition: all 0.2s; }
+.bell-card.active { border-color: var(--mark); background: rgba(242, 183, 5, 0.05); }
+.bell-num { font-size: 20px; font-weight: 800; width: 40px; text-align: center; color: var(--mark); }
+.bell-times { display: flex; flex-direction: column; font-weight: 600; font-size: 15px; }
+.bell-duration { font-size: 13px; color: var(--mute); font-weight: 400; margin-top: 2px; }
+.bell-status { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--line); color: var(--mute); }
 
 .tg-card {
   display: flex; align-items: center; gap: 14px;
@@ -203,26 +164,11 @@ notifyToggle.addEventListener('click', () => {
   }
 });
 
-// --- ЗВОНКИ (ДАННЫЕ ИЗ ФОТО) ---
 const BELLS = {
-  mon: {
-    1: ['8:45', '10:15'], // Урок 1
-    2: ['10:25', '11:10'], // Урок 2
-    3: ['12:10', '12:40'], // Урок 3 (Разговоры о важном)
-    4: ['12:50', '14:20'], // Урок 4
-    5: ['14:40', '16:10'], // Урок 5
-    6: ['16:15', '17:45']  // Урок 6
-  },
-  std: {
-    1: ['8:00', '9:30'],  // Урок 1
-    2: ['9:35', '10:20'], // Урок 2
-    3: ['11:35', '12:20'], // Урок 3
-    4: ['13:35', '15:05'], // Урок 4
-    5: ['15:25', '16:55'], // Урок 5
-    6: ['17:00', '18:30']  // Урок 6
-  }
+  mon: {1:['8:45','10:15'],2:['10:25','11:10'],3:['12:10','12:40'],4:['12:50','14:20'],5:['14:40','16:10'],6:['16:15','17:45']},
+  std: {1:['8:00','9:30'],2:['9:35','10:20'],3:['11:35','12:20'],4:['13:35','15:05'],5:['15:25','16:55'],6:['17:00','18:30']}
 };
-
+const bellsFor = w => w === 'понедельник' ? BELLS.mon : (['суббота','воскресенье'].includes(w) ? {} : BELLS.std);
 const norm = s => s.toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -260,13 +206,8 @@ function createLessonCard(lesson, weekday, dateKey) {
   if (status === 'missed') c.classList.add('missed');
   c.appendChild(el('div', 'num', lesson.n));
   const b = el('div');
-  
-  let bells = BELLS.std;
-  if (weekday === 'понедельник') bells = BELLS.mon;
-  
-  const bl = bells[lesson.n];
+  const bl = bellsFor(weekday)[lesson.n];
   if (bl) b.appendChild(el('div', 'time', bl[0] + '–' + bl[1]));
-  
   b.appendChild(el('div', 'subject', lesson.s));
   const m = el('div', 'meta');
   if (lesson.r) m.appendChild(el('span', 'room', 'ауд. ' + lesson.r));
@@ -400,18 +341,9 @@ function show() {
       }
     });
   } else if (mode === 'bells') {
-    const todayWeekday = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"][new Date().getDay()];
-    const isWeekend = ['суббота', 'воскресенье'].includes(todayWeekday);
-    const now = new Date();
-    const currentTime = now.getHours() * 60 + now.getMinutes();
-
-    const renderBells = (title, bells, isToday) => {
-        if (Object.keys(bells).length === 0) return;
-        
-        app.appendChild(el('div', 'bells-section-title', title));
-        
+    const renderBells = (title, bells) => {
+        app.appendChild(el('h2', null, title)).style.cssText = 'margin: 20px 0 10px; font-size: 18px; color: var(--steel);';
         let prevEndMin = null;
-
         Object.entries(bells).forEach(([num, times]) => {
             const [start, end] = times;
             const [startH, startM] = start.split(':').map(Number);
@@ -419,55 +351,23 @@ function show() {
             const startMin = startH * 60 + startM;
             const endMin = endH * 60 + endM;
             
-            // --- ВСТАВКА ПЕРЕМЕНЫ ---
+            // Перемена
             if (prevEndMin !== null && startMin > prevEndMin) {
-                const peremenaDuration = startMin - prevEndMin;
-                const peremenaEl = el('div', 'peremena', `Перемена ${peremenaDuration} мин`);
-                app.appendChild(peremenaEl);
+                const p = el('div', 'peremena', `Перемена ${startMin - prevEndMin} мин`);
+                app.appendChild(p);
             }
             prevEndMin = endMin;
-            // -------------------------
 
-            const row = el('div', 'bell-row');
-            
-            const info = el('div', 'bell-info');
-            const numEl = el('div', 'bell-number', num);
-            const textEl = el('div');
-            const timeText = el('div', 'bell-time-text', `${start} – ${end}`);
-            const durText = el('div', 'bell-duration-text', `${endMin - startMin} минут`);
-            textEl.append(timeText, durText);
-            info.append(numEl, textEl);
-            
-            const right = el('div');
-            
-            if (isToday && currentTime >= startMin && currentTime <= endMin) {
-                row.classList.add('active');
-                const badge = el('div', 'bell-status-badge', 'Идет сейчас');
-                right.appendChild(badge);
-                
-                const progressPercent = Math.min(100, Math.max(0, Math.round(((currentTime - startMin) / (endMin - startMin)) * 100)));
-                const progressBar = el('div', 'bell-progress');
-                const progressFill = el('div', 'bell-progress-fill');
-                progressFill.style.width = `${progressPercent}%`;
-                progressBar.appendChild(progressFill);
-                right.appendChild(progressBar);
-            } else if (isToday && currentTime < startMin) {
-                right.appendChild(el('div', 'bell-status-badge', 'Скоро'));
-            } else if (isToday) {
-                right.appendChild(el('div', 'bell-status-badge', 'Прошла'));
-            }
-
-            row.append(info, right);
-            app.appendChild(row);
+            const card = el('div', 'bell-card');
+            const numEl = el('div', 'bell-num', num);
+            const timeEl = el('div', 'bell-times');
+            timeEl.innerHTML = `<span>${start} – ${end}</span><span class="bell-duration">${(endMin - startMin)} минут</span>`;
+            card.append(numEl, timeEl);
+            app.appendChild(card);
         });
     };
-
-    if (isWeekend) {
-        app.appendChild(el('div', 'empty', 'Сегодня выходной. Отдыхайте! 🎉'));
-    } else {
-        renderBells("Понедельник", BELLS.mon, todayWeekday === 'понедельник');
-        renderBells("Вторник – Пятница", BELLS.std, !['понедельник', 'суббота', 'воскресенье'].includes(todayWeekday));
-    }
+    renderBells("Понедельник", BELLS.mon);
+    renderBells("Вторник – Пятница", BELLS.std);
   } else if (mode === 'news') {
     const tgCard = document.createElement('a');
     tgCard.href = 'https://t.me/aask_shedule';
@@ -511,4 +411,26 @@ function show() {
         const c = el('div', 'lesson'); c.style.gridTemplateColumns = '1fr';
         const b = el('div'); 
         const d = el('div', null, n.date); d.style.cssText = 'font-size:13px; color:var(--steel); font-weight:700; margin-bottom:4px;';
-        b.appendChild(d);
+        b.appendChild(d); b.appendChild(el('div', 'subject', n.text));
+        c.appendChild(b); app.appendChild(c);
+      });
+    }
+  }
+}
+
+fetch('schedule.json?v=' + new Date().getTime())
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(j => {
+    data = j;
+    dates = Object.keys(j.days || {}).sort();
+    data.groups = (j.groups || []).sort();
+    const saved = localStorage.getItem('group');
+    if (saved && data.groups.includes(saved)) group = saved;
+    show();
+  })
+  .catch(e => {
+    app.replaceChildren(el('div', 'empty', 'Ошибка загрузки данных: ' + e.message));
+  });
+</script>
+</body>
+</html>
