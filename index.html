@@ -82,7 +82,7 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 .progress-bar { width: 100%; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 10px; }
 .progress-fill { height: 100%; background: var(--green); border-radius: 6px; transition: width 0.5s; }
 
-/* --- НОВЫЙ ДИЗАЙН ЗВОНКОВ --- */
+/* --- ДИЗАЙН ЗВОНКОВ --- */
 .bells-section-title { font-size: 20px; font-weight: 700; margin: 24px 0 12px; color: var(--steel); display: flex; align-items: center; gap: 8px; }
 .bells-section-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 
@@ -113,14 +113,13 @@ button { font: inherit; cursor: pointer; color: inherit; border: none; backgroun
 }
 .bell-row.active .bell-status-badge { background: var(--mark); color: var(--markink); }
 
-/* Полоса прогресса внутри звонка */
 .bell-progress { width: 100%; height: 4px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; }
 .bell-progress-fill { height: 100%; background: var(--green); border-radius: 2px; transition: width 1s linear; }
 
 /* --- ПЕРЕМЕНЫ --- */
 .peremena {
   display: flex; align-items: center; justify-content: center;
-  padding: 4px 0; margin: -4px 0 4px; 
+  padding: 2px 0; margin: 0 0 6px; 
   font-size: 12px; font-weight: 600; color: var(--mute);
   opacity: 0.7;
 }
@@ -204,9 +203,24 @@ notifyToggle.addEventListener('click', () => {
   }
 });
 
+// --- ЗВОНКИ (ДАННЫЕ ИЗ ФОТО) ---
 const BELLS = {
-  mon: {1:['8:45','10:15'],2:['10:25','11:10'],3:['12:10','12:40'],4:['12:50','14:20'],5:['14:40','16:10'],6:['16:15','17:45']},
-  std: {1:['8:00','9:30'],2:['9:35','10:20'],3:['11:35','12:20'],4:['13:35','15:05'],5:['15:25','16:55'],6:['17:00','18:30']}
+  mon: {
+    1: ['8:45', '10:15'], // Урок 1
+    2: ['10:25', '11:10'], // Урок 2
+    3: ['12:10', '12:40'], // Урок 3 (Разговоры о важном)
+    4: ['12:50', '14:20'], // Урок 4
+    5: ['14:40', '16:10'], // Урок 5
+    6: ['16:15', '17:45']  // Урок 6
+  },
+  std: {
+    1: ['8:00', '9:30'],  // Урок 1
+    2: ['9:35', '10:20'], // Урок 2
+    3: ['11:35', '12:20'], // Урок 3
+    4: ['13:35', '15:05'], // Урок 4
+    5: ['15:25', '16:55'], // Урок 5
+    6: ['17:00', '18:30']  // Урок 6
+  }
 };
 
 const norm = s => s.toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
@@ -497,18 +511,4 @@ function show() {
         const c = el('div', 'lesson'); c.style.gridTemplateColumns = '1fr';
         const b = el('div'); 
         const d = el('div', null, n.date); d.style.cssText = 'font-size:13px; color:var(--steel); font-weight:700; margin-bottom:4px;';
-        b.appendChild(d); b.appendChild(el('div', 'subject', n.text));
-        c.appendChild(b); app.appendChild(c);
-      });
-    }
-  }
-}
-
-fetch('schedule.json?v=' + new Date().getTime())
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(j => {
-    data = j;
-    dates = Object.keys(j.days || {}).sort();
-    data.groups = (j.groups || []).sort();
-    const saved = localStorage.getItem('group');
-    if (saved && data
+        b.appendChild(d);
