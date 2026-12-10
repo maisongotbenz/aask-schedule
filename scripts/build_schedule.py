@@ -11,8 +11,8 @@ FILES_TO_ADD = [
     {"file": "8dec.xls", "date": "2026-12-08"},
     {"file": "9dec.xls", "date": "2026-12-09"},
     {"file": "10dec.xls", "date": "2026-12-10"},
-    # Добавьте сюда 12 декабря, если файл есть
-    # {"file": "12dec.xls", "date": "2026-12-12"},
+    {"file": "11dec.xls", "date": "2026-12-11"},
+    {"file": "12dec.xls", "date": "2026-12-12"}, # Добавил 12 декабря
 ]
 
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
