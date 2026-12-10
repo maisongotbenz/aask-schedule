@@ -3,16 +3,16 @@ import json
 import re
 import requests
 import pandas as pd
-from datetime import datetime, timedelta
+from datetime import datetime
 from io import BytesIO
 
-# Список файлов, которые вы загрузили вручную в корень репозитория
+# Список файлов, которые вы загрузили вручную
 FILES_TO_ADD = [
     {"file": "8dec.xls", "date": "2026-12-08"},
     {"file": "9dec.xls", "date": "2026-12-09"},
     {"file": "10dec.xls", "date": "2026-12-10"},
     {"file": "11dec.xls", "date": "2026-12-11"},
-    {"file": "12dec.xls", "date": "2026-12-12"}, # Добавил 12 декабря
+    {"file": "12dec.xls", "date": "2026-12-12"},
 ]
 
 BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
@@ -37,13 +37,12 @@ def download_file(filename):
 
 def parse_dataframe(df, date_key):
     try:
-        # --- ИСПРАВЛЕНИЕ: Берем день недели из реальной даты, а не из Excel ---
+        # 1. Берем правильный день недели из календаря
         date_obj = datetime.strptime(date_key, '%Y-%m-%d')
         weekdays_ru = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
         weekday = weekdays_ru[date_obj.weekday()]
-        # ---------------------------------------------------------------------
 
-        # Неделю все еще можно попробовать взять из заголовка, но если нет - ставим 1
+        # 2. Неделю берем из заголовка (если есть)
         week = 1
         title = ""
         for i in range(min(10, len(df))):
@@ -51,7 +50,6 @@ def parse_dataframe(df, date_key):
             if "неделя" in row_str.lower():
                 title = row_str
                 break
-        
         week_match = re.search(r'(\d+)\s*неделя', title)
         if week_match:
             week = int(week_match.group(1))
@@ -61,7 +59,6 @@ def parse_dataframe(df, date_key):
         
         for i, start in enumerate(block_starts):
             end = block_starts[i+1] if i+1 < len(block_starts) else len(df)
-            
             cols = []
             for c in range(1, len(df.columns)):
                 val = df.iloc[start, c]
@@ -147,7 +144,7 @@ def main():
     old_data['groups'] = sorted(list(all_groups))
     old_data['updated'] = datetime.now().astimezone().isoformat(timespec='minutes')
 
-    # Умные новости (без дубликатов)
+    # Умные новости
     current_news = old_data.get('news', [])
     new_news = []
     news_texts = [
@@ -160,6 +157,17 @@ def main():
     
     old_data['news'] = new_news + current_news
     old_data['news'] = old_data['news'][:10]
+
+    # --- ФИНАЛЬНАЯ ПРОВЕРКА: Принудительно исправляем дни недели для всех дат ---
+    for date_key in old_data['days'].keys():
+        try:
+            date_obj = datetime.strptime(date_key, '%Y-%m-%d')
+            weekdays_ru = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+            correct_weekday = weekdays_ru[date_obj.weekday()]
+            old_data['days'][date_key]['weekday'] = correct_weekday
+        except:
+            pass # Если дата кривая, пропускаем
+    # -----------------------------------------------------------------------------
 
     with open('schedule.json', 'w', encoding='utf-8') as f:
         json.dump(old_data, f, ensure_ascii=False, indent=2)
