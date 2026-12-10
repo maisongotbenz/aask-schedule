@@ -6,55 +6,62 @@ import pandas as pd
 from datetime import datetime, timedelta
 from io import BytesIO
 
-# Базовый URL для файлов
-BASE_URL = "https://www.altask.ru/images/raspisanie/DO/"
+# Список файлов, которые вы загрузили вручную в корень репозитория
+FILES_TO_ADD = [
+    {"file": "8dec.xls", "date": "2026-12-08"},
+    {"file": "9dec.xls", "date": "2026-12-09"},
+    {"file": "10dec.xls", "date": "2026-12-10"},
+    # Добавьте сюда 12 декабря, если файл есть
+    # {"file": "12dec.xls", "date": "2026-12-12"},
+]
 
-# Заголовки, чтобы сайт думал, что мы обычный браузер
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-    'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
-    'Referer': 'https://www.altask.ru/',
-}
+BASE_RAW_URL = "https://raw.githubusercontent.com/maisongotbenz/aask-schedule/main/"
 
-def download_file(date_str):
-    url = f"{BASE_URL}{date_str}.xls"
+def download_file(filename):
+    url = f"{BASE_RAW_URL}{filename}"
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     print(f"Пытаемся скачать: {url}")
     try:
-        session = requests.Session()
-        response = session.get(url, headers=HEADERS, timeout=20, stream=True)
-        if response.status_code == 200:
-            file_data = BytesIO(response.content)
-            # Проверяем сигнатуру Excel
-            if file_data.read(2) == b'\xd0\xcf' or file_data.read(4) == b'PK\x03\x04':
-                file_data.seek(0)
-                print(f"Файл {date_str}.xls скачан.")
-                return file_data
-            else:
-                print(f"Файл {date_str} скачан, но это не Excel.")
+        r = requests.get(url, headers=headers, timeout=15)
+        if r.status_code == 200:
+            file_path = f"/tmp/{filename}"
+            with open(file_path, 'wb') as f:
+                f.write(r.content)
+            print(f"Файл {filename} скачан, размер: {len(r.content)} байт")
+            return file_path
         else:
-            print(f"Файл {date_str} не найден (Статус: {response.status_code})")
+            print(f"Файл {filename} не найден (Статус: {r.status_code})")
     except Exception as e:
-        print(f"Ошибка при скачивании {date_str}: {e}")
+        print(f"Ошибка скачивания {filename}: {e}")
     return None
 
-def parse_excel(file_data, date_key):
+def parse_dataframe(df, date_key):
     try:
-        df = pd.read_excel(file_data, header=None)
+        # --- ИСПРАВЛЕНИЕ: Берем день недели из реальной даты, а не из Excel ---
+        date_obj = datetime.strptime(date_key, '%Y-%m-%d')
+        weekdays_ru = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+        weekday = weekdays_ru[date_obj.weekday()]
+        # ---------------------------------------------------------------------
+
+        # Неделю все еще можно попробовать взять из заголовка, но если нет - ставим 1
+        week = 1
         title = ""
         for i in range(min(10, len(df))):
             row_str = " ".join([str(x) for x in df.iloc[i].values if not pd.isna(x)])
             if "неделя" in row_str.lower():
                 title = row_str
                 break
-        week = int(re.search(r'(\d+)\s*неделя', title).group(1)) if re.search(r'(\d+)\s*неделя', title) else 1
-        weekday = "четверг"
-        for d in ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']:
-            if d in title.lower(): weekday = d; break
+        
+        week_match = re.search(r'(\d+)\s*неделя', title)
+        if week_match:
+            week = int(week_match.group(1))
+
         groups = {}
         block_starts = [r for r in range(len(df)) if str(df.iloc[r, 0]).strip() == "№ пары"]
+        
         for i, start in enumerate(block_starts):
             end = block_starts[i+1] if i+1 < len(block_starts) else len(df)
+            
             cols = []
             for c in range(1, len(df.columns)):
                 val = df.iloc[start, c]
@@ -62,6 +69,7 @@ def parse_excel(file_data, date_key):
                     gname = str(val).strip()
                     if gname and gname != "nan":
                         cols.append((c, gname))
+            
             r = start + 1
             while r < end - 1:
                 num_str = str(df.iloc[r, 0]).strip()
@@ -70,26 +78,33 @@ def parse_excel(file_data, date_key):
                     for c, gname in cols:
                         subj = str(df.iloc[r, c]).strip() if not pd.isna(df.iloc[r, c]) else ""
                         t_info = str(df.iloc[r+1, c]).strip() if not pd.isna(df.iloc[r+1, c]) else ""
+                        
                         subj = " ".join(subj.split())
                         t_info = " ".join(t_info.split())
+
                         if subj or t_info:
                             t = t_info
                             rm = ""
                             p = None
                             if "(п/п)" in t or "подгруппа" in t.lower(): p = 1
+                            
                             room_match = re.search(r'(\d+[а-яА-Я]?)\s*(?:\(|$)', t)
                             if room_match:
                                 rm = room_match.group(1)
                                 t = t.replace(room_match.group(0), '').strip()
+                            
                             t = t.replace('(п/п)', '').replace('(подгруппа)', '').strip()
+                            
                             item = {"n": num, "s": subj, "t": t, "r": rm}
                             if p: item["p"] = p
+                            
                             if gname not in groups: groups[gname] = []
                             if not any(x["n"] == num and x["s"] == subj for x in groups[gname]):
                                 groups[gname].append(item)
                     r += 2
-                else:
+                else: 
                     r += 1
+                    
         return {"weekday": weekday, "week": week, "groups": groups}
     except Exception as e:
         print(f"Ошибка парсинга {date_key}: {e}")
@@ -102,50 +117,53 @@ def main():
             with open('schedule.json', 'r', encoding='utf-8') as f:
                 old_data = json.load(f)
         except: pass
-    all_days = old_data.get('days', {})
-    all_groups = set(old_data.get('groups', []))
-    news = old_data.get('news', [])
-    now = datetime.now()
-    new_data_found = False
-    # Пробуем на 3 дня вперед
-    for i in range(3):
-        target = now + timedelta(days=i)
-        date_str = target.strftime("%d%m")
-        date_key = target.strftime("%Y-%m-%d")
-        print(f"\n--- Пробуем {date_str} ({date_key}) ---")
-        file_data = download_file(date_str)
-        if file_data:
-            day_data = parse_excel(file_data, date_key)
+
+    if 'days' not in old_data: old_data['days'] = {}
+    if 'groups' not in old_data: old_data['groups'] = []
+    all_groups = set(old_data['groups'])
+
+    for item in FILES_TO_ADD:
+        filename = item['file']
+        date_key = item['date']
+        
+        print(f"\n--- Обработка {filename} для {date_key} ---")
+        file_path = download_file(filename)
+        
+        if file_path:
+            try:
+                df = pd.read_excel(BytesIO(open(file_path, 'rb').read()), header=None)
+                day_data = parse_dataframe(df, date_key)
+            except Exception as e:
+                print(f"Не удалось прочитать {filename}: {e}")
+                day_data = None
+
             if day_data and day_data['groups']:
-                all_days[date_key] = day_data
+                old_data['days'][date_key] = day_data
                 all_groups.update(day_data['groups'].keys())
-                new_data_found = True
-                print(f"  -> Успешно добавлен день {date_key} (групп: {len(day_data['groups'])})")
-                date_obj = datetime.strptime(date_key, '%Y-%m-%d')
-                news.insert(0, {
-                    "date": datetime.now().strftime('%Y-%m-%d'),
-                    "text": f"Появилось расписание на {date_obj.strftime('%d.%m')} ({day_data['weekday']})."
-                })
+                print(f"  -> Успешно добавлен день {date_key} ({day_data['weekday']})")
             else:
-                print(f"  -> Не удалось распарсить данные из файла {date_str}.xls")
-        else:
-            print(f"  -> Файл за {date_str}.xls не скачан.")
-    if not new_data_found:
-        print("\n!!! Новых данных нет. Расписание не изменилось.")
-        if not news:
-            news.append({"date": datetime.now().strftime('%Y-%m-%d'), "text": "Добро пожаловать! Расписание загружено."})
-    else:
-        print(f"\nОбновляем schedule.json.")
-    news = news[:10]
-    res = {
-        "updated": datetime.now().astimezone().isoformat(timespec='minutes'),
-        "groups": sorted(list(all_groups)),
-        "days": all_days,
-        "news": news
-    }
+                print(f"  -> Не удалось распарсить {filename}")
+
+    old_data['groups'] = sorted(list(all_groups))
+    old_data['updated'] = datetime.now().astimezone().isoformat(timespec='minutes')
+
+    # Умные новости (без дубликатов)
+    current_news = old_data.get('news', [])
+    new_news = []
+    news_texts = [
+        "Появилось расписание на декабрь! Проверьте свои группы.",
+        "С началом зимы! ❄️ Пусть этот семестр будет лёгким, а пары — интересными."
+    ]
+    for text in news_texts:
+        if not any(n.get('text') == text for n in current_news):
+            new_news.append({"date": datetime.now().strftime('%Y-%m-%d'), "text": text})
+    
+    old_data['news'] = new_news + current_news
+    old_data['news'] = old_data['news'][:10]
+
     with open('schedule.json', 'w', encoding='utf-8') as f:
-        json.dump(res, f, ensure_ascii=False, indent=2)
-    print(f"Готово! В файле дней: {len(all_days)}")
+        json.dump(old_data, f, ensure_ascii=False, indent=2)
+    print(f"\nГотово! В файле дней: {len(old_data['days'])}")
 
 if __name__ == "__main__":
     main()
