@@ -184,11 +184,26 @@ function toggleMark(dateKey, lessonNum, status) {
 const app = document.getElementById('app');
 let data, group = null, mode = 'news', dates = [], idx = 0;
 
+// --- ИСПРАВЛЕННАЯ ЛОГИКА ВЫБОРА СЕГОДНЯШНЕГО ДНЯ ---
+function getTodayIndex() {
+  const today = iso(new Date());
+  // 1. Ищем точное совпадение с сегодняшней датой
+  let index = dates.findIndex(k => k === today);
+  if (index !== -1) return index;
+  
+  // 2. Если сегодняшнего дня нет, ищем ближайший будущий
+  index = dates.findIndex(k => k >= today);
+  if (index !== -1) return index;
+  
+  // 3. Если будущих нет, берем последний доступный
+  return dates.length - 1;
+}
+// --------------------------------------------------------
+
 function pickGroup(g) {
   group = g; localStorage.setItem('group', g);
   mode = 'news';
-  idx = dates.findIndex(k => k >= iso(new Date()));
-  if (idx === -1) idx = dates.length - 1;
+  idx = getTodayIndex(); // <-- Используем исправленную функцию
   show();
 }
 
@@ -400,7 +415,6 @@ function show() {
   }
 }
 
-// ОБХОД КЕША: добавляем уникальный параметр v=Date.now()
 fetch('schedule.json?v=' + Date.now(), {cache: 'no-store'})
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(j => {
@@ -409,6 +423,7 @@ fetch('schedule.json?v=' + Date.now(), {cache: 'no-store'})
     data.groups = (j.groups || []).sort();
     const saved = localStorage.getItem('group');
     if (saved && data.groups.includes(saved)) group = saved;
+    idx = getTodayIndex(); // <-- Устанавливаем сегодняшний день при загрузке
     show();
   })
   .catch(e => {
