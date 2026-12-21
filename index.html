@@ -159,11 +159,21 @@ notifyToggle.addEventListener('click', () => {
   }
 });
 
+// --- ЗВОНКИ ---
 const BELLS = {
   mon: {1:['8:45','10:15'],2:['10:25','11:10'],3:['12:10','12:40'],4:['12:50','14:20'],5:['14:40','16:10'],6:['16:15','17:45']},
-  std: {1:['8:00','9:30'],2:['9:35','10:20'],3:['11:35','13:15'],4:['13:35','15:05'],5:['15:25','16:55'],6:['17:00','18:30']}
+  std: {1:['8:00','9:30'],2:['9:35','10:20'],3:['11:35','13:15'],4:['13:35','15:05'],5:['15:25','16:55'],6:['17:00','18:30']},
+  // Сокращенные звонки для среды 23.12.2026
+  short_wed: {1:['8:00','9:00'],2:['9:10','10:10'],3:['10:25','11:25'],4:['11:40','12:40'],5:['12:50','13:50'],6:['14:00','15:00']}
 };
-const bellsFor = w => w === 'понедельник' ? BELLS.mon : (['суббота','воскресенье'].includes(w) ? {} : BELLS.std);
+
+const bellsForDate = (weekday, dateStr) => {
+  if (dateStr === '2026-12-23') return BELLS.short_wed;
+  if (weekday === 'понедельник') return BELLS.mon;
+  if (['суббота','воскресенье'].includes(weekday)) return {};
+  return BELLS.std;
+};
+
 const norm = s => s.toLowerCase().replace(/[^a-zа-яё0-9]/g,'');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -184,26 +194,19 @@ function toggleMark(dateKey, lessonNum, status) {
 const app = document.getElementById('app');
 let data, group = null, mode = 'news', dates = [], idx = 0;
 
-// --- ИСПРАВЛЕННАЯ ЛОГИКА ВЫБОРА СЕГОДНЯШНЕГО ДНЯ ---
 function getTodayIndex() {
   const today = iso(new Date());
-  // 1. Ищем точное совпадение с сегодняшней датой
   let index = dates.findIndex(k => k === today);
   if (index !== -1) return index;
-  
-  // 2. Если сегодняшнего дня нет, ищем ближайший будущий
   index = dates.findIndex(k => k >= today);
   if (index !== -1) return index;
-  
-  // 3. Если будущих нет, берем последний доступный
   return dates.length - 1;
 }
-// --------------------------------------------------------
 
 function pickGroup(g) {
   group = g; localStorage.setItem('group', g);
   mode = 'news';
-  idx = getTodayIndex(); // <-- Используем исправленную функцию
+  idx = getTodayIndex();
   show();
 }
 
@@ -216,7 +219,7 @@ function createLessonCard(lesson, weekday, dateKey) {
   if (status === 'missed') c.classList.add('missed');
   c.appendChild(el('div', 'num', lesson.n));
   const b = el('div');
-  const bl = bellsFor(weekday)[lesson.n];
+  const bl = bellsForDate(weekday, dateKey)[lesson.n];
   if (bl) b.appendChild(el('div', 'time', bl[0] + '–' + bl[1]));
   b.appendChild(el('div', 'subject', lesson.s));
   const m = el('div', 'meta');
@@ -351,6 +354,10 @@ function show() {
       }
     });
   } else if (mode === 'bells') {
+    // Для вкладки "Звонки" проверяем, если сегодня 23.12.2026, показываем сокращенное
+    const todayDate = iso(new Date());
+    const isShortToday = todayDate === '2026-12-23';
+    
     const renderBells = (title, bells) => {
         app.appendChild(el('h2', null, title)).style.cssText = 'margin: 16px 0 8px; font-size: 16px; color: var(--steel);';
         Object.entries(bells).forEach(([num, times]) => {
@@ -363,8 +370,13 @@ function show() {
             app.appendChild(card);
         });
     };
-    renderBells("Понедельник", BELLS.mon);
-    renderBells("Вторник – Пятница", BELLS.std);
+    
+    if (isShortToday) {
+        renderBells("Среда, 23 декабря (сокращенный день)", BELLS.short_wed);
+    } else {
+        renderBells("Понедельник", BELLS.mon);
+        renderBells("Вторник – Пятница", BELLS.std);
+    }
   } else if (mode === 'news') {
     const tgCard = document.createElement('a');
     tgCard.href = 'https://t.me/aask_shedule';
@@ -423,7 +435,7 @@ fetch('schedule.json?v=' + Date.now(), {cache: 'no-store'})
     data.groups = (j.groups || []).sort();
     const saved = localStorage.getItem('group');
     if (saved && data.groups.includes(saved)) group = saved;
-    idx = getTodayIndex(); // <-- Устанавливаем сегодняшний день при загрузке
+    idx = getTodayIndex();
     show();
   })
   .catch(e => {
