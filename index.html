@@ -120,6 +120,10 @@ footer a { color: var(--steel); text-decoration: none; }
 @keyframes fall {
   to { transform: translateY(105vh); }
 }
+@keyframes floatSnow {
+  0%   { transform: translateY(0) rotate(0deg); }
+  100% { transform: translateY(18px) rotate(25deg); }
+}
 </style>
 </head>
 <body>
@@ -409,6 +413,7 @@ function show() {
         renderBells("Вторник – Пятница", BELLS.std);
     }
   } else if (mode === 'news') {
+    // --- TELEGRAM-КАНАЛ (оставляем) ---
     const tgCard = document.createElement('a');
     tgCard.href = 'https://t.me/aask_shedule';
     tgCard.target = '_blank';
@@ -421,40 +426,67 @@ function show() {
       </div>
     `;
     app.appendChild(tgCard);
-    const quotes = [
-      "У тебя всё получится! Главное — не сдаваться. 💪",
-      "Знания — это сила. Хорошей учёбы! 📚",
-      "Даже маленький шаг вперёд — это прогресс. 🚀",
-      "Сегодня отличный день, чтобы узнать что-то новое. 🌟",
-      "Ты справишься с любой сессией! Держись! 🔥",
-      "Не забывай отдыхать. Твой мозг скажет спасибо. 🧠",
-      "Ошибки — это часть пути к успеху. Не бойся их. 🛤️",
-      "Ты молодец, что заботишься о своём расписании! 📅",
-      "Верь в себя, и всё получится. ✨",
-      "Каждая пара — это шаг к твоей будущей профессии. 🎓"
-    ];
-    const dayIndex = new Date().getDate() % quotes.length;
-    const quoteCard = el('div', 'lesson'); 
-    quoteCard.style.gridTemplateColumns = '1fr';
-    quoteCard.style.background = 'var(--mark)';
-    quoteCard.style.color = 'var(--markink)';
-    quoteCard.style.border = 'none';
-    const quoteContent = el('div');
-    quoteContent.style.cssText = 'text-align: center; font-size: 14px; font-weight: 700; padding: 6px;';
-    quoteContent.textContent = quotes[dayIndex];
-    quoteCard.appendChild(quoteContent);
-    app.appendChild(quoteCard);
-    if (!data.news || !data.news.length) {
-      app.appendChild(el('div', 'empty', 'Пока новостей нет.'));
-    } else {
-      data.news.forEach(n => {
-        const c = el('div', 'lesson'); c.style.gridTemplateColumns = '1fr';
-        const b = el('div'); 
-        const d = el('div', null, n.date); d.style.cssText = 'font-size:12px; color:var(--steel); font-weight:700; margin-bottom:2px;';
-        b.appendChild(d); b.appendChild(el('div', 'subject', n.text));
-        c.appendChild(b); app.appendChild(c);
-      });
-    }
+
+    // --- НОВОГОДНЕЕ ПОЗДРАВЛЕНИЕ ---
+    const nyCard = el('div');
+    nyCard.style.cssText = `
+      text-align: center;
+      padding: 32px 20px 28px;
+      margin-bottom: 12px;
+      border-radius: var(--radius);
+      background: linear-gradient(160deg, #1b2a4a 0%, #2e4a7d 55%, #3d6bb3 100%);
+      color: #fff;
+      box-shadow: 0 8px 32px rgba(46, 74, 125, 0.35);
+      position: relative;
+      overflow: hidden;
+    `;
+
+    // декоративные снежинки внутри карточки
+    const decor = el('div');
+    decor.style.cssText = 'position:absolute; inset:0; pointer-events:none; font-size:22px; opacity:0.35;';
+    ['❄','❅','❆','❄','❅'].forEach(s => {
+      const sp = el('span', null, s);
+      sp.style.cssText = `
+        position:absolute;
+        top:${Math.random() * 80 + 5}%;
+        left:${Math.random() * 90 + 5}%;
+        animation: floatSnow ${4 + Math.random() * 4}s ease-in-out infinite alternate;
+        animation-delay: ${Math.random() * 3}s;
+      `;
+      decor.appendChild(sp);
+    });
+    nyCard.appendChild(decor);
+
+    const tree = el('div', null, '🎄');
+    tree.style.cssText = 'font-size: 56px; line-height: 1; margin-bottom: 10px; position: relative;';
+    nyCard.appendChild(tree);
+
+    const title = el('div', null, 'С Новым годом!');
+    title.style.cssText = 'font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 8px; position: relative;';
+    nyCard.appendChild(title);
+
+    const sub = el('div', null, '2026');
+    sub.style.cssText = 'font-size: 15px; font-weight: 700; color: #f2b705; margin-bottom: 16px; position: relative;';
+    nyCard.appendChild(sub);
+
+    const text = el('div');
+    text.style.cssText = 'font-size: 14px; line-height: 1.55; font-weight: 500; opacity: 0.95; position: relative; max-width: 420px; margin: 0 auto;';
+    text.innerHTML = `
+      Пусть новый год принесёт удачу, лёгкую сессию и много поводов для радости.
+      Желаем крепкого здоровья, вдохновения в учёбе и ярких моментов!
+      <br><br>
+      <span style="font-size: 20px;">🎅 🎁 ✨</span>
+    `;
+    nyCard.appendChild(text);
+
+    app.appendChild(nyCard);
+
+    // небольшая заметка-напоминание
+    const note = el('div', 'empty');
+    note.innerHTML = `🎉 <b>Расписание обновляется в праздничные дни</b><br>
+      <span style="font-size:12px;">Следите за изменениями — пары и звонки могут сдвигаться.</span>`;
+    note.style.textAlign = 'center';
+    app.appendChild(note);
   }
 }
 
